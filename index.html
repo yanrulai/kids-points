@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6feb">
+<title>點數換獎掃描</title>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root { --blue:#1f6feb; --green:#1a7f37; --red:#cf222e; --bg:#f4f6fa; --card:#fff; --text:#1f2328; --muted:#656d76; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+         background:var(--bg); color:var(--text); display:flex; flex-direction:column; }
+  header { background:var(--blue); color:#fff; display:flex; align-items:center; gap:8px; padding:10px 14px;
+           padding-top:calc(10px + env(safe-area-inset-top)); }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header .dev { font-size:13px; opacity:.85; }
+  header button { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:8px; padding:6px 10px; font-size:15px; }
+  #camWrap { position:relative; background:#000; height:34vh; min-height:200px; overflow:hidden; }
+  #reader { width:100%; height:100%; }
+  #reader video { width:100% !important; height:100% !important; object-fit:cover; }
+  #camStart { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:#fff; }
+  #camStart button { font-size:18px; padding:12px 22px; border-radius:12px; border:0; background:var(--blue); color:#fff; }
+  #flash { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .25s; }
+  main { flex:1; overflow:auto; padding:12px; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+  .card { background:var(--card); border-radius:14px; padding:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:12px; }
+  .hint { text-align:center; color:var(--muted); font-size:17px; padding:14px 0 6px; }
+  .manual { display:flex; gap:8px; }
+  .manual input { flex:1; font-size:17px; padding:10px; border:1px solid #d0d7de; border-radius:10px; text-transform:uppercase; }
+  .manual button { font-size:16px; padding:10px 14px; border-radius:10px; border:0; background:#e7ecf3; }
+  .kid { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .kid .name { font-size:24px; font-weight:700; }
+  .kid .id { color:var(--muted); font-size:13px; }
+  .kid .pts { text-align:right; }
+  .kid .pts b { font-size:34px; color:var(--blue); }
+  .kid .pts small { display:block; color:var(--muted); font-size:12px; }
+  .stale { opacity:.5; }
+  ul.cart { list-style:none; margin:0; padding:0; }
+  ul.cart li { display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid #eef0f3; }
+  ul.cart li .nm { flex:1; font-size:17px; }
+  ul.cart li .nm small { color:var(--muted); display:block; font-size:12px; }
+  ul.cart li .qty { min-width:26px; text-align:center; font-size:17px; font-weight:600; }
+  ul.cart li .sub { min-width:56px; text-align:right; font-weight:600; }
+  ul.cart li button { width:34px; height:34px; border-radius:50%; border:0; background:#e7ecf3; font-size:20px; line-height:1; }
+  .empty { color:var(--muted); text-align:center; padding:10px 0; }
+  .sum { display:grid; grid-template-columns:1fr auto; gap:4px 10px; font-size:17px; margin-top:10px; }
+  .sum .big { font-size:22px; font-weight:700; }
+  .neg { color:var(--red); }
+  .actions { display:flex; gap:10px; margin-top:12px; }
+  .actions button { flex:1; font-size:19px; padding:14px; border-radius:12px; border:0; font-weight:600; }
+  .btn-cancel { background:#e7ecf3; color:var(--text); }
+  .btn-pay { background:var(--green); color:#fff; }
+  .btn-pay:disabled { background:#9fb5a6; }
+  #toast { position:fixed; left:50%; top:calc(70px + env(safe-area-inset-top)); transform:translateX(-50%); max-width:92vw;
+           background:#333; color:#fff; padding:10px 16px; border-radius:10px; font-size:16px; z-index:30; display:none; text-align:center; }
+  #toast.err { background:var(--red); }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); display:none; align-items:center; justify-content:center; z-index:20; padding:16px; }
+  .overlay.show { display:flex; }
+  .dialog { background:#fff; border-radius:16px; padding:20px; width:100%; max-width:420px; max-height:90vh; overflow:auto; }
+  .dialog h2 { margin:0 0 12px; font-size:20px; }
+  .dialog label { display:block; font-size:14px; color:var(--muted); margin:10px 0 4px; }
+  .dialog input { width:100%; font-size:16px; padding:10px; border:1px solid #d0d7de; border-radius:10px; }
+  .done { text-align:center; }
+  .done .ok { font-size:56px; }
+  .done .left { font-size:44px; font-weight:800; color:var(--green); }
+  .busy { position:fixed; inset:0; background:rgba(255,255,255,.6); display:none; align-items:center; justify-content:center; z-index:25; font-size:20px; }
+  .busy.show { display:flex; }
+  a { color:var(--blue); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎁 點數換獎</h1>
+  <span class="dev" id="devName"></span>
+  <button id="btnSettings" aria-label="設定">⚙︎ 設定</button>
+</header>
+
+<div id="camWrap">
+  <div id="reader"></div>
+  <div id="camStart">
+    <button id="btnCam">📷 開啟相機掃描</button>
+    <small>第一次會詢問相機權限，請按「允許」</small>
+  </div>
+  <div id="flash"></div>
+</div>
+
+<main>
+  <!-- 步驟 1：等待掃描小孩 -->
+  <section id="stepKid">
+    <div class="hint">① 請掃描<b>小孩</b>的條碼</div>
+    <div class="card">
+      <div class="manual">
+        <input id="manualInput" placeholder="或手動輸入編號，例如 K001" autocomplete="off" autocapitalize="characters">
+        <button id="btnManual">輸入</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 步驟 2：掃描獎品 -->
+  <section id="stepCart" hidden>
+    <div class="card kid">
+      <div><div class="name" id="kidName"></div><div class="id" id="kidId"></div></div>
+      <div class="pts" id="kidPtsBox"><small>目前點數</small><b id="kidPts"></b></div>
+    </div>
+    <div class="hint" style="padding-top:4px">② 逐一掃描<b>獎品</b>條碼</div>
+    <div class="card">
+      <ul class="cart" id="cart"></ul>
+      <div class="empty" id="cartEmpty">尚未加入獎品</div>
+      <div class="sum">
+        <span>合計扣點</span><span class="big" id="sumTotal">0</span>
+        <span>結帳後剩餘</span><span class="big" id="sumLeft">0</span>
+      </div>
+      <div class="actions">
+        <button class="btn-cancel" id="btnCancel">取消</button>
+        <button class="btn-pay" id="btnPay" disabled>結帳</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="manual">
+        <input id="manualInput2" placeholder="手動輸入獎品編號" autocomplete="off" autocapitalize="characters">
+        <button id="btnManual2">加入</button>
+      </div>
+    </div>
+  </section>
+  <p style="text-align:center;font-size:13px;color:var(--muted)"><a href="labels.html">列印條碼 / 手機設定 QR</a></p>
+</main>
+
+<div id="toast"></div>
+<div class="busy" id="busy">處理中…</div>
+
+<div class="overlay" id="settings">
+  <div class="dialog">
+    <h2>設定</h2>
+    <label>Apps Script 網址（/exec 結尾）</label>
+    <input id="cfgApi" placeholder="https://script.google.com/macros/s/.../exec">
+    <label>密碼（與 Code.gs 裡的 PIN 相同）</label>
+    <input id="cfgPin" type="password">
+    <label>這台手機的名稱（會記錄在紀錄表）</label>
+    <input id="cfgDev" placeholder="例如：櫃台1">
+    <div class="actions">
+      <button class="btn-cancel" id="cfgClose">關閉</button>
+      <button class="btn-pay" id="cfgSave">儲存並測試</button>
+    </div>
+    <p id="cfgMsg" style="font-size:14px"></p>
+  </div>
+</div>
+
+<div class="overlay" id="doneBox">
+  <div class="dialog done">
+    <div class="ok">✅</div>
+    <h2 id="doneTitle"></h2>
+    <div id="doneDetail" style="color:var(--muted)"></div>
+    <p style="margin:14px 0 0">剩餘點數</p>
+    <div class="left" id="doneLeft"></div>
+    <div class="actions"><button class="btn-pay" id="btnNext">下一位</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const CFG_KEY = 'kidsPointsCfg';
+
+  /* ---------- 設定 ---------- */
+  let cfg = { api: '', pin: '', device: '' };
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) {}
+  // 支援用網址帶入設定：index.html#api=...&pin=...&device=...
+  if (location.hash.length > 1) {
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (h.get('api')) cfg.api = h.get('api');
+    if (h.get('pin')) cfg.pin = h.get('pin');
+    if (h.get('device')) cfg.device = h.get('device');
+    localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  if (!cfg.device) { cfg.device = '手機' + Math.floor(Math.random() * 900 + 100); localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
+  $('devName').textContent = cfg.device;
+
+  function openSettings() {
+    $('cfgApi').value = cfg.api; $('cfgPin').value = cfg.pin; $('cfgDev').value = cfg.device; $('cfgMsg').textContent = '';
+    $('settings').classList.add('show');
+  }
+  $('btnSettings').onclick = openSettings;
+  $('cfgClose').onclick = () => $('settings').classList.remove('show');
+  $('cfgSave').onclick = async () => {
+    cfg.api = $('cfgApi').value.trim(); cfg.pin = $('cfgPin').value.trim(); cfg.device = $('cfgDev').value.trim() || cfg.device;
+    localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+    $('devName').textContent = cfg.device;
+    $('cfgMsg').textContent = '測試連線中…';
+    try {
+      await loadData();
+      $('cfgMsg').textContent = `✅ 連線成功：${kidsById.size} 位小孩、${prizesById.size} 項獎品`;
+    } catch (e) { $('cfgMsg').textContent = '❌ ' + e.message; }
+  };
+
+  /* ---------- API ---------- */
+  async function api(action, params = {}, post = false) {
+    if (!cfg.api) throw new Error('尚未設定 Apps Script 網址');
+    const body = Object.assign({ action, pin: cfg.pin }, params);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
+    let res;
+    try {
+      if (post) {
+        res = await fetch(cfg.api, { method: 'POST', body: JSON.stringify(body), signal: ctrl.signal,
+                                     headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
+      } else {
+        const u = new URL(cfg.api);
+        Object.keys(body).forEach(k => u.searchParams.set(k, body[k]));
+        res = await fetch(u, { signal: ctrl.signal });
+      }
+    } catch (e) {
+      const err = new Error('網路連線失敗'); err.network = true; throw err;
+    } finally { clearTimeout(timer); }
+    let j;
+    try { j = await res.json(); } catch (e) { const err = new Error('伺服器回應錯誤，請確認網址與部署設定'); err.network = true; throw err; }
+    if (!j.ok) throw new Error(j.error || '發生錯誤');
+    return j;
+  }
+
+  let kidsById = new Map(), prizesById = new Map();
+  async function loadData() {
+    const d = await api('data');
+    kidsById = new Map(d.kids.map(k => [k.id, k]));
+    prizesById = new Map(d.prizes.map(p => [p.id, p]));
+  }
+
+  /* ---------- 提示音 / 畫面 ---------- */
+  let audioCtx = null;
+  function beep(ok = true) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = ok ? 1500 : 300; o.type = ok ? 'sine' : 'square';
+      g.gain.value = 0.15; o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + (ok ? 0.12 : 0.35));
+    } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate(ok ? 60 : [100, 60, 100]);
+    const f = $('flash'); f.style.background = ok ? 'rgba(26,127,55,.45)' : 'rgba(207,34,46,.5)';
+    f.style.opacity = 1; setTimeout(() => f.style.opacity = 0, 180);
+  }
+  let toastTimer;
+  function toast(msg, err = false) {
+    const t = $('toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', err ? 3500 : 1800);
+  }
+  function setBusy(b) { $('busy').classList.toggle('show', b); }
+
+  /* ---------- 狀態 ---------- */
+  let kid = null;          // {id,name,points}
+  let kidFresh = false;    // 點數是否已從伺服器取得最新值
+  let cart = [];           // [{id, qty}]
+  let txId = null;         // 結帳交易編號（重試時沿用，避免重複扣點）
+  let locked = false;      // 網路不確定時鎖住購物車
+  let busy = false;
+
+  function newTx() { return cfg.device.replace(/\W/g, '') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
+  function total() { return cart.reduce((s, c) => s + (prizesById.get(c.id)?.points || 0) * c.qty, 0); }
+
+  function render() {
+    $('stepKid').hidden = !!kid;
+    $('stepCart').hidden = !kid;
+    if (!kid) return;
+    $('kidName').textContent = kid.name;
+    $('kidId').textContent = kid.id;
+    $('kidPts').textContent = kid.points;
+    $('kidPtsBox').classList.toggle('stale', !kidFresh);
+    const ul = $('cart'); ul.textContent = '';
+    cart.forEach(c => {
+      const p = prizesById.get(c.id);
+      const li = document.createElement('li');
+      const nm = document.createElement('div'); nm.className = 'nm';
+      nm.textContent = p.name;
+      const sm = document.createElement('small'); sm.textContent = `${p.id}・${p.points} 點` + (p.stock != null ? `・庫存 ${p.stock}` : ''); nm.appendChild(sm);
+      const minus = document.createElement('button'); minus.textContent = '−'; minus.onclick = () => changeQty(c.id, -1);
+      const q = document.createElement('span'); q.className = 'qty'; q.textContent = c.qty;
+      const plus = document.createElement('button'); plus.textContent = '+'; plus.onclick = () => changeQty(c.id, 1);
+      const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = p.points * c.qty;
+      li.append(nm, minus, q, plus, sub); ul.appendChild(li);
+    });
+    $('cartEmpty').hidden = cart.length > 0;
+    const t = total(), left = kid.points - t;
+    $('sumTotal').textContent = t;
+    $('sumLeft').textContent = left;
+    $('sumLeft').classList.toggle('neg', left < 0);
+    $('btnPay').disabled = !cart.length || left < 0 || busy;
+    $('btnPay').textContent = locked ? '重試結帳' : (left < 0 ? '點數不足' : '結帳');
+  }
+
+  function changeQty(id, d) {
+    if (locked) { toast('上一次結帳結果不確定，請先按「重試結帳」或「取消」', true); return; }
+    const c = cart.find(x => x.id === id); if (!c) return;
+    const p = prizesById.get(id);
+    if (d > 0 && p.stock != null && c.qty + 1 > p.stock) { beep(false); toast(`「${p.name}」庫存只剩 ${p.stock}`, true); return; }
+    c.qty += d; if (c.qty <= 0) cart = cart.filter(x => x !== c);
+    txId = null; render();
+  }
+
+  function reset() { kid = null; cart = []; txId = null; locked = false; render(); }
+
+  /* ---------- 掃描處理 ---------- */
+  async function handleCode(raw) {
+    const code = String(raw || '').trim().toUpperCase();
+    if (!code || busy) return;
+    if (!cfg.api) { openSettings(); return; }
+    if (!prizesById.size && !kidsById.size) {
+      try { setBusy(true); await loadData(); } catch (e) { beep(false); toast(e.message, true); return; } finally { setBusy(false); }
+    }
+
+    if (!kid) {
+      if (prizesById.has(code)) { beep(false); toast('這是獎品條碼，請先掃描小孩', true); return; }
+      await selectKid(code);
+      return;
+    }
+    // 已選小孩：掃到小孩條碼
+    if (kidsById.has(code) && !prizesById.has(code)) {
+      if (code === kid.id) { toast(`已是 ${kid.name}`); return; }
+      if (cart.length) { beep(false); toast('購物車還有獎品，要換小孩請先按「取消」', true); return; }
+      await selectKid(code);
+      return;
+    }
+    if (locked) { beep(false); toast('上一次結帳結果不確定，請先按「重試結帳」或「取消」', true); return; }
+    let p = prizesById.get(code);
+    if (!p) {
+      // 可能是活動中途新增的獎品，重新載入一次
+      try { await loadData(); } catch (e) {}
+      p = prizesById.get(code);
+    }
+    if (!p) { beep(false); toast('找不到條碼：' + code, true); return; }
+    const c = cart.find(x => x.id === code);
+    const qty = (c ? c.qty : 0) + 1;
+    if (p.stock != null && qty > p.stock) { beep(false); toast(`「${p.name}」庫存只剩 ${p.stock}`, true); return; }
+    if (total() + p.points > kid.points) { beep(false); toast(`點數不夠換「${p.name}」（${p.points} 點）`, true); return; }
+    if (c) c.qty = qty; else cart.push({ id: code, qty: 1 });
+    txId = null;
+    beep(true); toast(`＋ ${p.name}（${p.points} 點）`);
+    render();
+  }
+
+  async function selectKid(code) {
+    const cached = kidsById.get(code);
+    if (cached) { kid = Object.assign({}, cached); kidFresh = false; cart = []; txId = null; locked = false; beep(true); render(); }
+    try {
+      if (!cached) { busy = true; setBusy(true); }
+      const r = await api('kid', { id: code });
+      if (!kid || kid.id === r.kid.id) {
+        kid = r.kid; kidFresh = true; kidsById.set(r.kid.id, r.kid);
+        if (!cached) { beep(true); cart = []; txId = null; locked = false; }
+      }
+    } catch (e) {
+      if (!cached) { beep(false); toast(e.message, true); }
+      else toast('無法取得最新點數：' + e.message, true);
+    } finally { if (!cached) { busy = false; setBusy(false); } render(); }
+  }
+
+  async function checkout() {
+    if (!kid || !cart.length || busy) return;
+    if (!txId) txId = newTx();
+    const items = [];
+    cart.forEach(c => { for (let i = 0; i < c.qty; i++) items.push(c.id); });
+    busy = true; setBusy(true); render();
+    try {
+      const r = await api('checkout', { kidId: kid.id, items, txId, device: cfg.device }, true);
+      kidsById.set(r.kid.id, r.kid);
+      $('doneTitle').textContent = `${r.kid.name} 兌換完成`;
+      $('doneDetail').textContent = `${r.detail}　共扣 ${r.total} 點`;
+      $('doneLeft').textContent = r.kid.points;
+      $('doneBox').classList.add('show');
+      beep(true);
+      reset();
+      loadData().catch(() => {});   // 更新庫存
+    } catch (e) {
+      beep(false);
+      if (e.network) {
+        locked = true;
+        toast('網路不穩，無法確定是否成功。請按「重試結帳」，不會重複扣點', true);
+      } else {
+        toast(e.message, true);
+        txId = null;
+        // 點數或庫存可能被別台手機改了，重新抓
+        try { const r = await api('kid', { id: kid.id }); kid = r.kid; kidFresh = true; await loadData(); } catch (_) {}
+      }
+    } finally { busy = false; setBusy(false); render(); }
+  }
+
+  $('btnPay').onclick = checkout;
+  $('btnCancel').onclick = () => {
+    if (locked && !confirm('上一次結帳結果不確定，確定要取消嗎？\n（可到試算表「紀錄」確認是否已扣點）')) return;
+    reset();
+  };
+  $('btnNext').onclick = () => $('doneBox').classList.remove('show');
+  function bindManual(inp, btn) {
+    const go = () => { const v = $(inp).value; $(inp).value = ''; handleCode(v); };
+    $(btn).onclick = go;
+    $(inp).addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  }
+  bindManual('manualInput', 'btnManual');
+  bindManual('manualInput2', 'btnManual2');
+
+  /* ---------- 相機 ---------- */
+  let lastCode = '', lastTime = 0;
+  function onScan(text) {
+    const now = Date.now();
+    if ($('doneBox').classList.contains('show') || $('settings').classList.contains('show')) return;
+    // 同一個條碼要先離開鏡頭約 1.5 秒才會再算一次（要拿兩個同樣的獎品可以按「+」）
+    const same = text === lastCode && now - lastTime < 1500;
+    lastCode = text; lastTime = now;
+    if (same) return;
+    handleCode(text);
+  }
+  $('btnCam').onclick = async () => {
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {}
+    if (typeof Html5Qrcode === 'undefined') { toast('掃描元件載入失敗，請檢查網路後重新整理', true); return; }
+    const F = Html5QrcodeSupportedFormats;
+    const scanner = new Html5Qrcode('reader', {
+      formatsToSupport: [F.QR_CODE, F.CODE_128, F.CODE_39, F.EAN_13, F.EAN_8, F.UPC_A],
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+      verbose: false,
+    });
+    try {
+      await scanner.start({ facingMode: 'environment' },
+        { fps: 12, qrbox: (w, h) => ({ width: Math.floor(Math.min(w * 0.8, 340)), height: Math.floor(Math.min(h * 0.6, 200)) }) },
+        onScan, () => {});
+      $('camStart').style.display = 'none';
+    } catch (e) {
+      toast('無法開啟相機：' + (e && e.message ? e.message : e) + '。可以改用手動輸入。', true);
+    }
+  };
+
+  render();
+  if (!cfg.api) openSettings(); else loadData().catch(e => toast(e.message, true));
+})();
+</script>
+</body>
+</html>

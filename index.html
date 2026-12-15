@@ -42,6 +42,11 @@
   ul.cart li .nm small { color:var(--muted); display:block; font-size:12px; }
   ul.cart li .qty { min-width:26px; text-align:center; font-size:17px; font-weight:600; }
   ul.cart li .sub { min-width:56px; text-align:right; font-weight:600; }
+  ul.results { list-style:none; margin:8px 0 0; padding:0; }
+  ul.results li button { width:100%; display:flex; justify-content:space-between; align-items:center; background:#f4f6fa; border:0;
+                         border-radius:10px; padding:12px 14px; margin-top:6px; font-size:19px; color:var(--text); }
+  ul.results li button b { color:var(--blue); }
+  ul.results .none { color:var(--muted); text-align:center; padding:8px 0; }
   ul.cart li button { width:34px; height:34px; border-radius:50%; border:0; background:#e7ecf3; font-size:20px; line-height:1; }
   .empty { color:var(--muted); text-align:center; padding:10px 0; }
   .sum { display:grid; grid-template-columns:1fr auto; gap:4px 10px; font-size:17px; margin-top:10px; }
@@ -88,12 +93,12 @@
 <main>
   <!-- 步驟 1：等待掃描小孩 -->
   <section id="stepKid">
-    <div class="hint">① 請掃描<b>小孩</b>的條碼</div>
+    <div class="hint">① 請掃描<b>小孩</b>的 QR Code</div>
     <div class="card">
       <div class="manual">
-        <input id="manualInput" placeholder="或手動輸入編號，例如 K001" autocomplete="off" autocapitalize="characters">
-        <button id="btnManual">輸入</button>
+        <input id="kidSearch" type="search" placeholder="或輸入名字搜尋（打一個字也可以）" autocomplete="off">
       </div>
+      <ul class="results" id="kidResults"></ul>
     </div>
   </section>
 
@@ -103,10 +108,10 @@
       <div><div class="name" id="kidName"></div><div class="id" id="kidId"></div></div>
       <div class="pts" id="kidPtsBox"><small>目前點數</small><b id="kidPts"></b></div>
     </div>
-    <div class="hint" style="padding-top:4px">② 逐一掃描<b>獎品</b>條碼</div>
+    <div class="hint" style="padding-top:4px">② 逐一掃描<b>點數</b> QR Code</div>
     <div class="card">
       <ul class="cart" id="cart"></ul>
-      <div class="empty" id="cartEmpty">尚未加入獎品</div>
+      <div class="empty" id="cartEmpty">尚未掃描點數</div>
       <div class="sum">
         <span>合計扣點</span><span class="big" id="sumTotal">0</span>
         <span>結帳後剩餘</span><span class="big" id="sumLeft">0</span>
@@ -118,12 +123,12 @@
     </div>
     <div class="card">
       <div class="manual">
-        <input id="manualInput2" placeholder="手動輸入獎品編號" autocomplete="off" autocapitalize="characters">
-        <button id="btnManual2">加入</button>
+        <input id="manualPts" type="number" inputmode="numeric" min="1" placeholder="手動輸入點數，例如 50">
+        <button id="btnManualPts">加入</button>
       </div>
     </div>
   </section>
-  <p style="text-align:center;font-size:13px;color:var(--muted)"><a href="labels.html">列印條碼 / 手機設定 QR</a></p>
+  <p style="text-align:center;font-size:13px;color:var(--muted)"><a href="labels.html">列印 QR Code / 手機設定 QR</a></p>
 </main>
 
 <div id="toast"></div>
@@ -191,7 +196,7 @@
     $('cfgMsg').textContent = '測試連線中…';
     try {
       await loadData();
-      $('cfgMsg').textContent = `✅ 連線成功：${kidsById.size} 位小孩、${prizesById.size} 項獎品`;
+      $('cfgMsg').textContent = `✅ 連線成功：${kidsById.size} 位小孩`;
     } catch (e) { $('cfgMsg').textContent = '❌ ' + e.message; }
   };
 
@@ -220,11 +225,19 @@
     return j;
   }
 
-  let kidsById = new Map(), prizesById = new Map();
+  let kidsById = new Map();
   async function loadData() {
     const d = await api('data');
     kidsById = new Map(d.kids.map(k => [k.id, k]));
-    prizesById = new Map(d.prizes.map(p => [p.id, p]));
+  }
+
+  // 點數 QR Code 的內容是 PT 加上點數，例如 PT50 代表 50 點
+  const MAX_PTS = 100000;
+  function ptsOf(code) {
+    const m = /^PT(\d{1,6})$/.exec(code);
+    if (!m) return 0;
+    const n = Number(m[1]);
+    return n >= 1 && n <= MAX_PTS ? n : 0;
   }
 
   /* ---------- 提示音 / 畫面 ---------- */
@@ -251,33 +264,31 @@
   /* ---------- 狀態 ---------- */
   let kid = null;          // {id,name,points}
   let kidFresh = false;    // 點數是否已從伺服器取得最新值
-  let cart = [];           // [{id, qty}]
+  let cart = [];           // [{id:'PT50', qty}]
   let txId = null;         // 結帳交易編號（重試時沿用，避免重複扣點）
   let locked = false;      // 網路不確定時鎖住購物車
   let busy = false;
 
   function newTx() { return cfg.device.replace(/\W/g, '') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
-  function total() { return cart.reduce((s, c) => s + (prizesById.get(c.id)?.points || 0) * c.qty, 0); }
+  function total() { return cart.reduce((s, c) => s + ptsOf(c.id) * c.qty, 0); }
 
   function render() {
     $('stepKid').hidden = !!kid;
     $('stepCart').hidden = !kid;
     if (!kid) return;
     $('kidName').textContent = kid.name;
-    $('kidId').textContent = kid.id;
+    $('kidId').textContent = '';
     $('kidPts').textContent = kid.points;
     $('kidPtsBox').classList.toggle('stale', !kidFresh);
     const ul = $('cart'); ul.textContent = '';
-    cart.forEach(c => {
-      const p = prizesById.get(c.id);
+    cart.slice().sort((a, b) => ptsOf(b.id) - ptsOf(a.id)).forEach(c => {
+      const pts = ptsOf(c.id);
       const li = document.createElement('li');
-      const nm = document.createElement('div'); nm.className = 'nm';
-      nm.textContent = p.name;
-      const sm = document.createElement('small'); sm.textContent = `${p.id}・${p.points} 點` + (p.stock != null ? `・庫存 ${p.stock}` : ''); nm.appendChild(sm);
+      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = `${pts} 點`;
       const minus = document.createElement('button'); minus.textContent = '−'; minus.onclick = () => changeQty(c.id, -1);
-      const q = document.createElement('span'); q.className = 'qty'; q.textContent = c.qty;
+      const q = document.createElement('span'); q.className = 'qty'; q.textContent = '×' + c.qty;
       const plus = document.createElement('button'); plus.textContent = '+'; plus.onclick = () => changeQty(c.id, 1);
-      const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = p.points * c.qty;
+      const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = pts * c.qty;
       li.append(nm, minus, q, plus, sub); ul.appendChild(li);
     });
     $('cartEmpty').hidden = cart.length > 0;
@@ -289,54 +300,46 @@
     $('btnPay').textContent = locked ? '重試結帳' : (left < 0 ? '點數不足' : '結帳');
   }
 
+  function lockedMsg() { beep(false); toast('上一次結帳結果不確定，請先按「重試結帳」或「取消」', true); }
+
   function changeQty(id, d) {
-    if (locked) { toast('上一次結帳結果不確定，請先按「重試結帳」或「取消」', true); return; }
+    if (locked) { lockedMsg(); return; }
     const c = cart.find(x => x.id === id); if (!c) return;
-    const p = prizesById.get(id);
-    if (d > 0 && p.stock != null && c.qty + 1 > p.stock) { beep(false); toast(`「${p.name}」庫存只剩 ${p.stock}`, true); return; }
+    if (d > 0 && total() + ptsOf(id) > kid.points) { beep(false); toast('點數不夠了', true); return; }
     c.qty += d; if (c.qty <= 0) cart = cart.filter(x => x !== c);
     txId = null; render();
   }
 
-  function reset() { kid = null; cart = []; txId = null; locked = false; render(); }
+  function addPts(code) {
+    if (locked) { lockedMsg(); return; }
+    const pts = ptsOf(code);
+    if (total() + pts > kid.points) { beep(false); toast(`點數不夠：還剩 ${kid.points - total()} 點，不能再扣 ${pts} 點`, true); return; }
+    const c = cart.find(x => x.id === code);
+    if (c) c.qty++; else cart.push({ id: code, qty: 1 });
+    txId = null;
+    beep(true); toast(`− ${pts} 點`);
+    render();
+  }
+
+  function reset() { kid = null; cart = []; txId = null; locked = false; $('kidSearch').value = ''; showResults(); render(); }
 
   /* ---------- 掃描處理 ---------- */
   async function handleCode(raw) {
     const code = String(raw || '').trim().toUpperCase();
     if (!code || busy) return;
     if (!cfg.api) { openSettings(); return; }
-    if (!prizesById.size && !kidsById.size) {
-      try { setBusy(true); await loadData(); } catch (e) { beep(false); toast(e.message, true); return; } finally { setBusy(false); }
-    }
+    const isPts = ptsOf(code) > 0;
 
     if (!kid) {
-      if (prizesById.has(code)) { beep(false); toast('這是獎品條碼，請先掃描小孩', true); return; }
+      if (isPts) { beep(false); toast('這是點數 QR Code，請先掃描小孩', true); return; }
       await selectKid(code);
       return;
     }
-    // 已選小孩：掃到小孩條碼
-    if (kidsById.has(code) && !prizesById.has(code)) {
-      if (code === kid.id) { toast(`已是 ${kid.name}`); return; }
-      if (cart.length) { beep(false); toast('購物車還有獎品，要換小孩請先按「取消」', true); return; }
-      await selectKid(code);
-      return;
-    }
-    if (locked) { beep(false); toast('上一次結帳結果不確定，請先按「重試結帳」或「取消」', true); return; }
-    let p = prizesById.get(code);
-    if (!p) {
-      // 可能是活動中途新增的獎品，重新載入一次
-      try { await loadData(); } catch (e) {}
-      p = prizesById.get(code);
-    }
-    if (!p) { beep(false); toast('找不到條碼：' + code, true); return; }
-    const c = cart.find(x => x.id === code);
-    const qty = (c ? c.qty : 0) + 1;
-    if (p.stock != null && qty > p.stock) { beep(false); toast(`「${p.name}」庫存只剩 ${p.stock}`, true); return; }
-    if (total() + p.points > kid.points) { beep(false); toast(`點數不夠換「${p.name}」（${p.points} 點）`, true); return; }
-    if (c) c.qty = qty; else cart.push({ id: code, qty: 1 });
-    txId = null;
-    beep(true); toast(`＋ ${p.name}（${p.points} 點）`);
-    render();
+    if (isPts) { addPts(code); return; }
+    // 已選小孩時又掃到小孩 QR Code
+    if (code === kid.id) { toast(`已是 ${kid.name}`); return; }
+    if (cart.length) { beep(false); toast('還有未結帳的點數，要換小孩請先按「取消」', true); return; }
+    await selectKid(code);
   }
 
   async function selectKid(code) {
@@ -365,12 +368,11 @@
       const r = await api('checkout', { kidId: kid.id, items, txId, device: cfg.device }, true);
       kidsById.set(r.kid.id, r.kid);
       $('doneTitle').textContent = `${r.kid.name} 兌換完成`;
-      $('doneDetail').textContent = `${r.detail}　共扣 ${r.total} 點`;
+      $('doneDetail').textContent = `共扣 ${r.total} 點（${r.before} → ${r.kid.points}）`;
       $('doneLeft').textContent = r.kid.points;
       $('doneBox').classList.add('show');
       beep(true);
       reset();
-      loadData().catch(() => {});   // 更新庫存
     } catch (e) {
       beep(false);
       if (e.network) {
@@ -379,8 +381,8 @@
       } else {
         toast(e.message, true);
         txId = null;
-        // 點數或庫存可能被別台手機改了，重新抓
-        try { const r = await api('kid', { id: kid.id }); kid = r.kid; kidFresh = true; await loadData(); } catch (_) {}
+        // 點數可能被別台手機改了，重新抓
+        try { const r = await api('kid', { id: kid.id }); kid = r.kid; kidFresh = true; kidsById.set(r.kid.id, r.kid); } catch (_) {}
       }
     } finally { busy = false; setBusy(false); render(); }
   }
@@ -391,13 +393,44 @@
     reset();
   };
   $('btnNext').onclick = () => $('doneBox').classList.remove('show');
-  function bindManual(inp, btn) {
-    const go = () => { const v = $(inp).value; $(inp).value = ''; handleCode(v); };
-    $(btn).onclick = go;
-    $(inp).addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+
+  /* ---------- 用名字搜尋小孩 ---------- */
+  function showResults() {
+    const q = $('kidSearch').value.trim();
+    const ul = $('kidResults'); ul.textContent = '';
+    if (!q) return;
+    const hits = [...kidsById.values()].filter(k => k.name.includes(q) || k.id === q.toUpperCase());
+    if (!hits.length) {
+      const li = document.createElement('li'); li.className = 'none';
+      li.textContent = kidsById.size ? '找不到這個名字' : '名單還沒載入，請檢查設定或網路';
+      ul.appendChild(li); return;
+    }
+    hits.slice(0, 30).forEach(k => {
+      const li = document.createElement('li'); const b = document.createElement('button');
+      const n = document.createElement('span'); n.textContent = k.name;
+      const p = document.createElement('b'); p.textContent = `${k.points} 點`;
+      b.append(n, p);
+      b.onclick = () => { $('kidSearch').blur(); handleCode(k.id); };
+      li.appendChild(b); ul.appendChild(li);
+    });
   }
-  bindManual('manualInput', 'btnManual');
-  bindManual('manualInput2', 'btnManual2');
+  $('kidSearch').addEventListener('input', showResults);
+  $('kidSearch').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const q = $('kidSearch').value.trim();
+    const hits = [...kidsById.values()].filter(k => k.name.includes(q) || k.id === q.toUpperCase());
+    if (q && hits.length === 1) { $('kidSearch').blur(); handleCode(hits[0].id); }
+  });
+
+  /* ---------- 手動輸入點數 ---------- */
+  function manualPts() {
+    const n = Math.floor(Number($('manualPts').value));
+    $('manualPts').value = '';
+    if (!(n >= 1 && n <= MAX_PTS)) { toast('請輸入正確的點數', true); return; }
+    addPts('PT' + n);
+  }
+  $('btnManualPts').onclick = manualPts;
+  $('manualPts').addEventListener('keydown', e => { if (e.key === 'Enter') manualPts(); });
 
   /* ---------- 相機 ---------- */
   let lastCode = '', lastTime = 0;
@@ -415,7 +448,7 @@
     if (typeof Html5Qrcode === 'undefined') { toast('掃描元件載入失敗，請檢查網路後重新整理', true); return; }
     const F = Html5QrcodeSupportedFormats;
     const scanner = new Html5Qrcode('reader', {
-      formatsToSupport: [F.QR_CODE, F.CODE_128, F.CODE_39, F.EAN_13, F.EAN_8, F.UPC_A],
+      formatsToSupport: [F.QR_CODE, F.CODE_128],
       experimentalFeatures: { useBarCodeDetectorIfSupported: true },
       verbose: false,
     });

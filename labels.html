@@ -3,29 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>列印條碼標籤</title>
+<title>列印 QR Code</title>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <style>
   body { font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; margin:0; padding:16px; color:#1f2328; background:#f4f6fa; }
   .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:#fff; padding:12px; border-radius:12px; margin-bottom:14px; }
   .bar select, .bar button, .bar input { font-size:15px; padding:8px 10px; border-radius:8px; border:1px solid #d0d7de; background:#fff; }
   .bar button.primary { background:#1f6feb; color:#fff; border:0; }
-  #msg { color:#656d76; font-size:14px; }
-  #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(5.6cm, 1fr)); gap:8px; }
-  .lbl { background:#fff; border:1px dashed #aaa; border-radius:8px; padding:8px; text-align:center; break-inside:avoid; page-break-inside:avoid; }
-  .lbl .t { font-size:20px; font-weight:700; margin-bottom:2px; }
-  .lbl .s { font-size:13px; color:#555; }
-  .lbl .pt { font-size:16px; font-weight:700; color:#1f6feb; }
-  .lbl svg { max-width:100%; height:auto; display:block; margin:4px auto; }
-  .lbl .qr svg { width:3.4cm; height:3.4cm; }
+  #msg { color:#656d76; font-size:14px; margin-bottom:10px; }
+  #grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(4.6cm, 1fr)); gap:6px; }
+  #grid.big { grid-template-columns:repeat(auto-fill, minmax(6cm, 1fr)); }
+  .lbl { background:#fff; border:1px dashed #aaa; border-radius:6px; padding:10px 6px; text-align:center; break-inside:avoid; page-break-inside:avoid; }
+  .lbl .t { font-size:22px; font-weight:700; line-height:1.2; }
+  .lbl .pt { font-size:16px; font-weight:700; color:#1f6feb; margin-bottom:4px; }
+  .lbl .qr svg { width:3cm; height:3cm; display:block; margin:0 auto; }
+  .big .lbl .t { font-size:36px; }
+  .big .lbl .qr svg { width:4.2cm; height:4.2cm; }
   .setup { background:#fff; border-radius:12px; padding:16px; max-width:520px; }
   .setup .qr svg { width:240px; height:240px; }
   @media print {
+    @page { size:A4; margin:8mm; }
     body { background:#fff; padding:0; }
     .bar, #msg, .noprint { display:none !important; }
-    #grid { grid-template-columns:repeat(3, 1fr); gap:4mm; }
-    .lbl { border-color:#999; }
+    #grid { grid-template-columns:repeat(4, 1fr); gap:0; }
+    #grid.big { grid-template-columns:repeat(3, 1fr); }
+    .lbl { border-radius:0; border-color:#999; }
   }
 </style>
 </head>
@@ -33,14 +35,11 @@
 <div class="bar">
   <a href="index.html">← 回掃描頁</a>
   <select id="kind">
-    <option value="kids">小孩條碼</option>
-    <option value="prizes">獎品條碼</option>
+    <option value="kids">小孩 QR Code（姓名＋點數）</option>
+    <option value="pts">點數 QR Code（掃一次扣幾點）</option>
     <option value="setup">手機設定 QR（讓其他手機一掃就設定好）</option>
   </select>
-  <select id="fmt">
-    <option value="qr">QR Code（手機最好掃，推薦）</option>
-    <option value="bar">一維條碼 Code128</option>
-  </select>
+  <label id="valuesBox">點數 <input id="values" value="10, 20, 30, 50, 100, 200, 300, 500" style="width:260px"></label>
   <label>每項張數 <input id="copies" type="number" min="1" max="50" value="1" style="width:60px"></label>
   <button class="primary" id="btnLoad">產生</button>
   <button id="btnPrint">列印</button>
@@ -58,18 +57,32 @@
   function qrSvg(text, cell = 4) {
     const q = qrcode(0, 'M'); q.addData(text); q.make();
     const wrap = document.createElement('div'); wrap.className = 'qr';
-    wrap.innerHTML = q.createSvgTag({ cellSize: cell, margin: 2, scalable: true });   // 內容由程式庫產生，只含路徑
+    wrap.innerHTML = q.createSvgTag({ cellSize: cell, margin: 1, scalable: true });   // 內容由程式庫產生，只含路徑
     return wrap;
   }
-  function barSvg(text) {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    JsBarcode(svg, text, { format: 'CODE128', height: 60, width: 2, fontSize: 16, margin: 6 });
-    return svg;
+  function card(title, sub, code) {
+    const div = document.createElement('div'); div.className = 'lbl';
+    const t = document.createElement('div'); t.className = 't'; t.textContent = title; div.appendChild(t);
+    if (sub) { const s = document.createElement('div'); s.className = 'pt'; s.textContent = sub; div.appendChild(s); }
+    div.appendChild(qrSvg(code));
+    return div;
   }
+  function copies() { return Math.max(1, Math.min(50, Number($('copies').value) || 1)); }
 
   async function load() {
     const kind = $('kind').value;
-    const grid = $('grid'); grid.textContent = ''; $('msg').textContent = '';
+    const grid = $('grid'); grid.textContent = ''; grid.className = kind === 'pts' ? 'big' : '';
+    $('valuesBox').style.display = kind === 'pts' ? '' : 'none';
+    $('msg').textContent = '';
+
+    if (kind === 'pts') {
+      const vals = [...new Set($('values').value.split(/[^\d]+/).map(Number).filter(n => n >= 1 && n <= 100000))].sort((a, b) => a - b);
+      if (!vals.length) { $('msg').textContent = '請在「點數」欄輸入要產生的點數，用逗號分開，例如 10, 50, 100'; return; }
+      vals.forEach(v => { for (let i = 0; i < copies(); i++) grid.appendChild(card(`${v} 點`, '', 'PT' + v)); });
+      $('msg').textContent = `共 ${vals.length} 種點數。掃一次就扣該點數；同一個 QR 可以重複掃。`;
+      return;
+    }
+
     if (!cfg.api) { $('msg').textContent = '請先在掃描頁的「設定」填好 Apps Script 網址和密碼。'; return; }
 
     if (kind === 'setup') {
@@ -77,9 +90,8 @@
       const box = document.createElement('div'); box.className = 'setup';
       const h = document.createElement('h3'); h.textContent = '用手機內建相機掃描這個 QR Code，就會開啟已設定好的掃描頁';
       box.appendChild(h);
-      const link = base + '#' + new URLSearchParams({ api: cfg.api, pin: cfg.pin || '' }).toString();
-      box.appendChild(qrSvg(link, 3));
-      const p = document.createElement('p'); p.className = 'noprint'; p.style.fontSize = '12px'; p.style.wordBreak = 'break-all';
+      box.appendChild(qrSvg(base + '#' + new URLSearchParams({ api: cfg.api, pin: cfg.pin || '' }).toString(), 3));
+      const p = document.createElement('p'); p.className = 'noprint'; p.style.fontSize = '12px';
       p.textContent = '⚠ 此 QR 內含密碼，活動結束後請勿外流。';
       box.appendChild(p);
       grid.appendChild(box);
@@ -93,32 +105,13 @@
       d = await (await fetch(u)).json();
       if (!d.ok) throw new Error(d.error);
     } catch (e) { $('msg').textContent = '讀取失敗：' + e.message; return; }
-
-    const list = kind === 'kids' ? d.kids : d.prizes;
-    const copies = Math.max(1, Math.min(50, Number($('copies').value) || 1));
-    list.forEach(it => {
-      for (let i = 0; i < copies; i++) {
-        const div = document.createElement('div'); div.className = 'lbl';
-        const t = document.createElement('div'); t.className = 't'; t.textContent = it.name;
-        div.appendChild(t);
-        if (kind === 'kids') {
-          const pt = document.createElement('div'); pt.className = 'pt'; pt.textContent = `${it.points} 點`;
-          div.appendChild(pt);
-        }
-        div.appendChild($('fmt').value === 'qr' ? qrSvg(it.id) : barSvg(it.id));
-        const s = document.createElement('div'); s.className = 's';
-        const isQr = $('fmt').value === 'qr';
-        s.textContent = kind === 'kids' ? (isQr ? it.id : '') : (isQr ? `${it.id}・${it.points} 點` : `${it.points} 點`);
-        div.appendChild(s);
-        grid.appendChild(div);
-      }
-    });
-    $('msg').textContent = `共 ${list.length} 項。按「列印」或手機分享成 PDF。`;
+    d.kids.forEach(k => { for (let i = 0; i < copies(); i++) grid.appendChild(card(k.name, `${k.points} 點`, k.id)); });
+    $('msg').textContent = `共 ${d.kids.length} 位，點數為目前試算表上的點數。按「列印」或手機分享成 PDF。`;
   }
 
   $('btnLoad').onclick = load;
   $('kind').onchange = load;
-  $('fmt').onchange = load;
+  $('values').addEventListener('change', load);
   $('btnPrint').onclick = () => window.print();
   load();
 })();

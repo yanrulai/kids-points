@@ -9,14 +9,15 @@
 const PIN = '1234';
 
 const SHEET_KIDS = '小孩';
-const SHEET_PRIZES = '獎品';
 const SHEET_LOG = '紀錄';
 
-// 欄位位置（第幾欄，從 1 開始）
+// 「小孩」工作表的欄位位置（第幾欄，從 1 開始）
 const COL_ID = 1;      // 編號
-const COL_NAME = 2;    // 姓名 / 品名
+const COL_NAME = 2;    // 姓名
 const COL_POINTS = 3;  // 點數
-const COL_STOCK = 4;   // 庫存（僅獎品；空白代表不限）
+
+// 點數 QR Code 的內容是 PT 加上點數，例如 PT50 代表扣 50 點
+const MAX_ITEM_POINTS = 100000;
 
 /* ---------- 第一次使用：建立工作表與範例資料 ---------- */
 
@@ -27,12 +28,6 @@ function setup() {
     ['K001', '王小明', 120, ''],
     ['K002', '陳小美', 80, ''],
     ['K003', '林大寶', 200, ''],
-  ]);
-  makeSheet_(ss, SHEET_PRIZES, ['編號', '品名', '點數', '庫存(空白=不限)'], [
-    ['P001', '貼紙', 10, ''],
-    ['P002', '鉛筆', 20, 50],
-    ['P003', '玩具車', 60, 10],
-    ['P004', '布偶', 100, 5],
   ]);
   makeSheet_(ss, SHEET_LOG, ['時間', '交易編號', '裝置', '小孩編號', '姓名', '明細', '扣點', '扣點前', '扣點後'], []);
 }
@@ -92,13 +87,11 @@ function readTable_(name) {
     const r = values[i];
     const id = normId_(r[COL_ID - 1]);
     if (!id) continue;
-    const stockRaw = r[COL_STOCK - 1];
     rows.push({
       row: i + 1,
       id: id,
       name: String(r[COL_NAME - 1] || ''),
       points: Number(r[COL_POINTS - 1]) || 0,
-      stock: (stockRaw === '' || stockRaw == null) ? null : (Number(stockRaw) || 0),
     });
   }
   return { sheet: sh, rows: rows };
@@ -106,8 +99,7 @@ function readTable_(name) {
 
 function getData_() {
   const kids = readTable_(SHEET_KIDS).rows.map(k => ({ id: k.id, name: k.name, points: k.points }));
-  const prizes = readTable_(SHEET_PRIZES).rows.map(p => ({ id: p.id, name: p.name, points: p.points, stock: p.stock }));
-  return { kids: kids, prizes: prizes };
+  return { kids: kids };
 }
 
 function getKid_(id) {
@@ -124,8 +116,8 @@ function checkout_(p) {
   const items = Array.isArray(p.items) ? p.items.map(normId_).filter(Boolean) : [];
   const txId = String(p.txId || '').slice(0, 60);
   if (!kidId) throw new Error('缺少小孩編號');
-  if (!items.length) throw new Error('沒有任何獎品');
-  if (items.length > 200) throw new Error('獎品數量過多');
+  if (!items.length) throw new Error('沒有要扣的點數');
+  if (items.length > 200) throw new Error('項目數量過多');
 
   // 同一筆交易重送時（例如網路不穩按了重試），直接回傳上次結果，不會重複扣點
   const cache = CacheService.getScriptCache();
@@ -146,21 +138,17 @@ function checkout_(p) {
     const kid = kidsT.rows.find(k => k.id === kidId);
     if (!kid) throw new Error('找不到小孩編號 ' + kidId);
 
-    const prizesT = readTable_(SHEET_PRIZES);
+    // 統計每種點數掃了幾次
     const count = {};
-    items.forEach(id => { count[id] = (count[id] || 0) + 1; });
-
-    let total = 0;
-    const lines = [];
-    Object.keys(count).forEach(id => {
-      const prize = prizesT.rows.find(x => x.id === id);
-      if (!prize) throw new Error('找不到獎品編號 ' + id);
-      if (prize.stock !== null && prize.stock < count[id]) {
-        throw new Error('「' + prize.name + '」庫存不足（剩 ' + prize.stock + '）');
-      }
-      total += prize.points * count[id];
-      lines.push({ prize: prize, qty: count[id] });
+    items.forEach(code => {
+      const m = /^PT(\d{1,6})$/.exec(code);
+      const pts = m ? Number(m[1]) : 0;
+      if (!(pts >= 1 && pts <= MAX_ITEM_POINTS)) throw new Error('無法辨識的 QR Code：' + code);
+      count[pts] = (count[pts] || 0) + 1;
     });
+    let total = 0;
+    const values = Object.keys(count).map(Number).sort((x, y) => y - x);
+    values.forEach(v => { total += v * count[v]; });
 
     if (total > kid.points) {
       throw new Error(kid.name + ' 點數不足：需要 ' + total + ' 點，目前只有 ' + kid.points + ' 點');
@@ -168,13 +156,8 @@ function checkout_(p) {
 
     const after = kid.points - total;
     kidsT.sheet.getRange(kid.row, COL_POINTS).setValue(after);
-    lines.forEach(l => {
-      if (l.prize.stock !== null) {
-        prizesT.sheet.getRange(l.prize.row, COL_STOCK).setValue(l.prize.stock - l.qty);
-      }
-    });
 
-    const detail = lines.map(l => l.prize.name + '×' + l.qty).join('、');
+    const detail = values.map(v => v + '點×' + count[v]).join('、');
     const log = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LOG);
     if (log) {
       log.appendRow([new Date(), txId, String(p.device || '').slice(0, 30), kid.id, kid.name, detail, total, kid.points, after]);

@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6feb">
+<title>教具進銷存</title>
+<style>
+  :root { --blue:#1f6feb; --green:#1a7f37; --red:#cf222e; --orange:#bc4c00; --bg:#f4f6fa; --text:#1f2328; --muted:#656d76; --line:#d0d7de; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; background:var(--bg); color:var(--text); }
+  header { background:var(--blue); color:#fff; padding:12px 14px 0; padding-top:calc(12px + env(safe-area-inset-top)); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0 0 8px; }
+  nav { display:flex; gap:2px; overflow-x:auto; }
+  nav button { flex:1; font:inherit; font-size:15px; color:#fff; background:transparent; border:0; padding:9px 8px 11px; border-bottom:3px solid transparent; white-space:nowrap; opacity:.8; cursor:pointer; }
+  nav button.on { border-bottom-color:#fff; opacity:1; font-weight:700; }
+  main { max-width:960px; margin:0 auto; padding:12px; }
+  section { display:none; }
+  section.on { display:block; }
+  .card { background:#fff; border-radius:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); padding:14px; margin-bottom:12px; }
+  .card h2 { font-size:17px; margin:0 0 10px; }
+  label { display:block; font-size:14px; color:var(--muted); margin:10px 0 4px; }
+  input, select, textarea { width:100%; font:inherit; font-size:17px; padding:9px 11px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 10px; }
+  button { font-family:inherit; cursor:pointer; }
+  .btn { font-size:16px; padding:10px 14px; border-radius:10px; border:0; background:#e7ecf3; color:var(--text); }
+  .btn.primary { background:var(--blue); color:#fff; }
+  .btn.green { background:var(--green); color:#fff; }
+  .btn.red { background:#fff; color:var(--red); border:1px solid var(--red); }
+  .btn.small { font-size:14px; padding:6px 10px; }
+  .seg { display:flex; gap:6px; flex-wrap:wrap; }
+  .seg button { flex:1; font-size:16px; padding:10px 6px; border-radius:10px; border:1px solid var(--line); background:#fff; min-width:70px; }
+  .seg button.on { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .seg button.on.t-in { background:var(--green); border-color:var(--green); }
+  .seg button.on.t-use { background:var(--orange); border-color:var(--orange); }
+  .qty { display:flex; gap:6px; }
+  .qty button { width:48px; font-size:22px; border-radius:10px; border:1px solid var(--line); background:#f6f8fa; }
+  .qty input { text-align:center; }
+  .total { font-size:22px; font-weight:700; margin:12px 0 4px; }
+  .hint { font-size:13px; color:var(--muted); margin-top:4px; }
+  .row { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+  .row .btn { flex:1; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .bar select, .bar input { width:auto; }
+  .bar .sp { flex:1; }
+  table { border-collapse:collapse; width:100%; font-size:15px; }
+  th, td { border:1px solid var(--line); padding:6px 7px; text-align:right; vertical-align:middle; }
+  th { background:#eef1f5; font-weight:600; text-align:center; white-space:nowrap; }
+  td.l { text-align:left; }
+  td.c { text-align:center; }
+  td .sub { display:block; font-size:12px; color:var(--muted); }
+  tr.grp td { background:#f6f8fa; font-weight:700; text-align:left; }
+  tfoot td { font-weight:700; background:#fffbe6; }
+  .scroll { overflow-x:auto; }
+  .neg { color:var(--red); font-weight:700; }
+  .zero { color:#aab; }
+  ul.list { list-style:none; margin:0; padding:0; }
+  ul.list li { display:flex; gap:10px; align-items:center; padding:10px 4px; border-bottom:1px solid #eef0f3; cursor:pointer; }
+  ul.list li:last-child { border-bottom:0; }
+  ul.list li:active { background:#f4f6fa; }
+  .tag { font-size:13px; padding:2px 8px; border-radius:20px; color:#fff; white-space:nowrap; }
+  .tag.in { background:var(--green); } .tag.sale { background:var(--blue); } .tag.use { background:var(--orange); } .tag.open { background:#6e7781; }
+  ul.list .mid { flex:1; min-width:0; }
+  ul.list .nm { font-size:16px; }
+  ul.list .meta { font-size:13px; color:var(--muted); }
+  ul.list .amt { text-align:right; font-size:15px; white-space:nowrap; }
+  .empty { padding:20px; text-align:center; color:var(--muted); }
+  .kpi { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-bottom:12px; }
+  .kpi div { background:#fff; border-radius:12px; padding:10px 12px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .kpi b { display:block; font-size:22px; }
+  .kpi span { font-size:13px; color:var(--muted); }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:flex-end; justify-content:center; z-index:20; }
+  .overlay.show { display:flex; }
+  @media (min-width:600px) { .overlay { align-items:center; } }
+  .dialog { background:#fff; width:100%; max-width:480px; max-height:92vh; overflow:auto; border-radius:18px 18px 0 0; padding:18px; padding-bottom:calc(18px + env(safe-area-inset-bottom)); }
+  @media (min-width:600px) { .dialog { border-radius:18px; } }
+  .dialog h2 { margin:0 0 6px; font-size:20px; }
+  #toast { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#333; color:#fff; padding:10px 16px; border-radius:10px; font-size:16px; display:none; z-index:30; max-width:92vw; text-align:center; }
+  #toast.err { background:var(--red); }
+  #printArea { display:none; }
+
+  @media print {
+    @page { size:A4 portrait; margin:12mm; }
+    body { background:#fff; }
+    header, main, .overlay, #toast { display:none !important; }
+    #printArea { display:block; }
+    #printArea h1 { text-align:center; font-size:18pt; margin:0 0 4mm; }
+    #printArea .ym { text-align:center; font-size:13pt; margin-bottom:4mm; }
+    #printArea table { font-size:10pt; }
+    #printArea th, #printArea td { border:1px solid #000; padding:2mm 1.5mm; }
+    #printArea th { background:#ddd !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    #printArea tfoot td { background:#fff !important; }
+    #printArea .sign { display:flex; justify-content:space-around; margin-top:10mm; font-size:12pt; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>📦 教具進銷存</h1>
+  <nav id="nav">
+    <button data-tab="rec" class="on">記帳</button>
+    <button data-tab="stock">庫存</button>
+    <button data-tab="report">月報表</button>
+    <button data-tab="items">品項</button>
+    <button data-tab="more">備份／設定</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 記帳 -->
+  <section id="tab-rec" class="on">
+    <div class="card">
+      <h2>新增一筆</h2>
+      <div class="seg" id="recType">
+        <button data-t="sale" class="on">銷售</button>
+        <button data-t="in" class="t-in">進貨</button>
+        <button data-t="use" class="t-use">贈送／自用</button>
+        <button data-t="open">期初存貨</button>
+      </div>
+      <div class="grid2">
+        <div><label>日期</label><input id="rDate" type="date"></div>
+        <div><label>品項</label><select id="rItem"></select></div>
+      </div>
+      <div id="rStockInfo" class="hint"></div>
+      <div class="grid2">
+        <div>
+          <label id="rQtyLbl">數量</label>
+          <div class="qty"><button type="button" id="rMinus">−</button><input id="rQty" type="number" inputmode="numeric" min="1" value="1"><button type="button" id="rPlus">＋</button></div>
+          <div class="hint" id="rPackHint"></div>
+        </div>
+        <div><label id="rPriceLbl">單價</label><input id="rPrice" type="number" inputmode="decimal" min="0" step="any"></div>
+      </div>
+      <div class="grid2">
+        <div><label id="rDiscLbl">折扣（整筆扣多少元）</label><input id="rDisc" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+        <div><label id="rNoteLbl">備註（學生／廠商）</label><input id="rNote" autocomplete="off" placeholder="例如：莞甯、金辰"></div>
+      </div>
+      <div class="total" id="rTotal"></div>
+      <div class="hint" id="rCostHint"></div>
+      <div class="row"><button class="btn green" id="rSave">儲存</button></div>
+    </div>
+
+    <div class="card">
+      <div class="bar"><h2 style="margin:0">本月紀錄</h2><span class="sp"></span><input id="recMonth" type="month"></div>
+      <ul class="list" id="recList"></ul>
+    </div>
+  </section>
+
+  <!-- 庫存 -->
+  <section id="tab-stock">
+    <div class="kpi" id="stockKpi"></div>
+    <div class="card scroll">
+      <table>
+        <thead><tr><th>品名</th><th>庫存</th><th>成本明細（先進先出）</th><th>庫存金額</th><th>售價</th></tr></thead>
+        <tbody id="stockBody"></tbody>
+      </table>
+      <div class="hint">賣出時會先扣最早進貨（成本最舊）的那一批，例如 6B 有「4 支 @140、8 支 @150」，賣 1 支成本算 140。</div>
+    </div>
+  </section>
+
+  <!-- 月報表 -->
+  <section id="tab-report">
+    <div class="bar">
+      <button class="btn small" id="repPrev">◀</button>
+      <input id="repMonth" type="month">
+      <button class="btn small" id="repNext">▶</button>
+      <span class="sp"></span>
+      <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--text)"><input type="checkbox" id="repAll" style="width:auto"> 顯示沒有異動的品項</label>
+      <button class="btn small" id="repCsv">⬇ 匯出 Excel(CSV)</button>
+      <button class="btn small primary" id="repPrint">🖨 列印</button>
+    </div>
+    <div class="kpi" id="repKpi"></div>
+    <div class="card scroll" id="repTable"></div>
+  </section>
+
+  <!-- 品項 -->
+  <section id="tab-items">
+    <div class="card">
+      <div class="bar"><h2 style="margin:0">品項（共 <span id="itemCount">0</span> 項）</h2><span class="sp"></span><button class="btn primary" id="itemAdd">＋ 新增品項</button></div>
+      <ul class="list" id="itemList"></ul>
+    </div>
+  </section>
+
+  <!-- 備份／設定 -->
+  <section id="tab-more">
+    <div class="card">
+      <h2>報表標題</h2>
+      <input id="setTitle" placeholder="例如：○○文理短期補習班（進銷存報表）">
+      <div class="hint">列印月報表時顯示在最上方。</div>
+    </div>
+    <div class="card">
+      <h2>備份與還原</h2>
+      <p class="hint" style="font-size:15px">資料存在<b>這台裝置的瀏覽器</b>裡。清除瀏覽器資料或換手機會不見，請定期按「下載備份」存到雲端硬碟或 LINE 記事本。</p>
+      <div class="row">
+        <button class="btn primary" id="bkDown">⬇ 下載備份</button>
+        <button class="btn" id="bkUp">⬆ 從備份還原</button>
+        <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
+      </div>
+      <div class="hint" id="bkInfo"></div>
+    </div>
+    <div class="card">
+      <h2>範例資料</h2>
+      <p class="hint" style="font-size:15px">載入照片中 115 年 11 月底的品項、成本、售價，並把 11 月底的結存記成 115 年 12 月 1 日的「期初存貨」。手寫字是用看的抄進來，<b>載入後請到「庫存」核對一次</b>。</p>
+      <div class="row"><button class="btn" id="seedBtn">載入範例資料</button></div>
+    </div>
+    <div class="card">
+      <h2>清除</h2>
+      <div class="row"><button class="btn red" id="wipeBtn">清除全部資料</button></div>
+    </div>
+  </section>
+</main>
+
+<!-- 編輯紀錄 -->
+<div class="overlay" id="txDlg">
+  <div class="dialog">
+    <h2>修改紀錄</h2>
+    <div class="seg" id="tType">
+      <button data-t="sale">銷售</button>
+      <button data-t="in" class="t-in">進貨</button>
+      <button data-t="use" class="t-use">贈送／自用</button>
+      <button data-t="open">期初存貨</button>
+    </div>
+    <div class="grid2">
+      <div><label>日期</label><input id="tDate" type="date"></div>
+      <div><label>品項</label><select id="tItem"></select></div>
+    </div>
+    <div class="grid3">
+      <div><label>數量</label><input id="tQty" type="number" inputmode="numeric" min="1"></div>
+      <div><label>單價</label><input id="tPrice" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div><label>折扣</label><input id="tDisc" type="number" inputmode="decimal" min="0" step="any"></div>
+    </div>
+    <label>備註</label><input id="tNote" autocomplete="off">
+    <div class="row">
+      <button class="btn" id="tCancel">取消</button>
+      <button class="btn green" id="tSave">儲存</button>
+    </div>
+    <div class="row"><button class="btn red" id="tDel">刪除這筆</button></div>
+  </div>
+</div>
+
+<!-- 編輯品項 -->
+<div class="overlay" id="itemDlg">
+  <div class="dialog">
+    <h2 id="iTitle">品項</h2>
+    <div class="grid2">
+      <div><label>分類（可空白）</label><input id="iGroup" list="groupList" placeholder="例如：三角筆" autocomplete="off"><datalist id="groupList"></datalist></div>
+      <div><label>品名</label><input id="iName" placeholder="例如：6B" autocomplete="off"></div>
+    </div>
+    <div class="grid2">
+      <div><label>進貨成本（每個）</label><input id="iCost" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div><label>售價（每個）</label><input id="iPrice" type="number" inputmode="decimal" min="0" step="any"></div>
+    </div>
+    <div class="grid3">
+      <div><label>單位</label><input id="iUnit" placeholder="支" autocomplete="off"></div>
+      <div><label>包裝名稱</label><input id="iPackName" placeholder="組" autocomplete="off"></div>
+      <div><label>1 包裝＝幾個</label><input id="iPackSize" type="number" inputmode="numeric" min="0" placeholder="不用就空白"></div>
+    </div>
+    <div class="hint">例：延長桿 1 組 3 支，就填 單位「支」、包裝「組」、3。庫存會顯示成「3組+2支」。</div>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="iHidden" style="width:auto"> 停用（不再出現在記帳選單）</label>
+    <div class="row">
+      <button class="btn" id="iCancel">取消</button>
+      <button class="btn green" id="iSave">儲存</button>
+    </div>
+    <div class="row" id="iDelRow"><button class="btn red" id="iDel">刪除品項</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="printArea"></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const KEY = 'teachingAidInventory.v1';
+  const TYPES = { sale:'銷售', in:'進貨', use:'贈送／自用', open:'期初存貨' };
+  const TYPE_ORDER = { open:0, in:1, sale:2, use:2 };
+
+  // ---------- 資料 ----------
+  let db = load();
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY));
+      if (d && Array.isArray(d.items) && Array.isArray(d.txns)) return Object.assign({ settings:{}, seq:1 }, d);
+    } catch (e) {}
+    return { items:[], txns:[], settings:{}, seq:1 };
+  }
+  function save() {
+    db.savedAt = new Date().toISOString();
+    localStorage.setItem(KEY, JSON.stringify(db));
+  }
+  const newId = p => p + (db.seq++);
+  const itemById = id => db.items.find(i => i.id === id);
+  const itemLabel = it => it ? (it.group ? `${it.group} ${it.name}` : it.name) : '（已刪除的品項）';
+
+  // ---------- 工具 ----------
+  let toastTimer;
+  function toast(msg, err = false) {
+    const t = $('toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', err ? 4000 : 2000);
+  }
+  const r2 = n => Math.round(n * 100) / 100;
+  const fmt = n => (n == null || isNaN(n)) ? '' : r2(n).toLocaleString('zh-TW', { maximumFractionDigits:2 });
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+  const rocYM = ym => { const [y, m] = ym.split('-'); return `${+y - 1911} 年 ${+m} 月`; };
+  const rocDate = s => { const [y, m, d] = s.split('-'); return `${+y - 1911}/${+m}/${+d}`; };
+  function shiftMonth(ym, k) { let [y, m] = ym.split('-').map(Number); m += k; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return `${y}-${pad(m)}`; }
+  function qtyText(it, q) {
+    const u = (it && it.unit) || '';
+    if (it && it.packSize > 1 && q > 0) {
+      const p = Math.floor(q / it.packSize), r = q % it.packSize;
+      if (p === 0) return `${r}${u}`;
+      return `${p}${it.packName || '組'}` + (r ? `+${r}${u}` : '');
+    }
+    return `${q}${u}`;
+  }
+  // 一筆的金額：進貨/期初 = 成本總額；銷售 = 售價總額；自用 = 0
+  const txAmount = t => t.type === 'use' ? 0 : Math.max(0, t.qty * t.price - (t.disc || 0));
+
+  // ---------- 先進先出計算 ----------
+  // 依日期重播所有紀錄，算出每筆出貨的成本，以及指定時點的批次庫存
+  function sortedTxns(list = db.txns) {
+    return list.slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (TYPE_ORDER[a.type] - TYPE_ORDER[b.type]) || (a.n - b.n));
+  }
+  function replay(filter) {
+    const lots = {};      // itemId -> [{qty, cost}]
+    const costOf = {};    // txnId -> 成本
+    for (const t of sortedTxns()) {
+      if (filter && !filter(t)) continue;
+      const L = lots[t.itemId] || (lots[t.itemId] = []);
+      if (t.type === 'in' || t.type === 'open') {
+        const unit = t.qty > 0 ? txAmount(t) / t.qty : 0;
+        let q = t.qty;
+        // 先抵銷之前賣超過的負數庫存
+        while (q > 0 && L.length && L[0].qty < 0) {
+          const k = Math.min(q, -L[0].qty); L[0].qty += k; q -= k;
+          if (L[0].qty === 0) L.shift();
+        }
+        if (q > 0) L.push({ qty:q, cost:unit });
+        costOf[t.id] = txAmount(t);
+      } else {
+        let need = t.qty, cost = 0;
+        while (need > 0 && L.length && L[0].qty > 0) {
+          const take = Math.min(need, L[0].qty);
+          cost += take * L[0].cost; L[0].qty -= take; need -= take;
+          if (L[0].qty === 0) L.shift();
+        }
+        if (need > 0) { // 庫存不足：用品項預設成本，庫存記成負數
+          const it = itemById(t.itemId); const c = it ? +it.cost || 0 : 0;
+          cost += need * c;
+          if (L.length && L[0].qty < 0) L[0].qty -= need; else L.unshift({ qty:-need, cost:c });
+        }
+        costOf[t.id] = cost;
+      }
+    }
+    return { lots, costOf };
+  }
+  const lotQty = L => (L || []).reduce((s, l) => s + l.qty, 0);
+  const lotVal = L => (L || []).reduce((s, l) => s + l.qty * l.cost, 0);
+  function lotText(L) {
+    const g = new Map();
+    for (const l of L || []) { const k = r2(l.cost); g.set(k, (g.get(k) || 0) + l.qty); }
+    return [...g].filter(([, q]) => q).map(([c, q]) => `${q} @${fmt(c)}`);
+  }
+
+  // ---------- 分頁 ----------
+  $('nav').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
+    renderAll();
+  });
+
+  function itemOptions(sel, selected, includeHidden) {
+    const items = db.items.filter(i => includeHidden || !i.hidden || i.id === selected);
+    const groups = new Map();
+    for (const it of items) { const g = it.group || ''; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(it); }
+    let h = '';
+    for (const [g, arr] of groups) {
+      const opts = arr.map(it => `<option value="${it.id}"${it.id === selected ? ' selected' : ''}>${esc(g ? it.name + '（' + g + '）' : it.name)}</option>`).join('');
+      h += g ? `<optgroup label="${esc(g)}">${opts}</optgroup>` : opts;
+    }
+    sel.innerHTML = h || '<option value="">（請先到「品項」新增）</option>';
+  }
+
+  // ---------- 記帳 ----------
+  let recType = 'sale';
+  $('rDate').value = todayStr();
+  $('recMonth').value = todayStr().slice(0, 7);
+  $('recType').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    recType = b.dataset.t;
+    $('recType').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    fillDefaultPrice(); updateRecForm();
+  });
+  $('rItem').addEventListener('change', () => { fillDefaultPrice(); updateRecForm(); });
+  $('rMinus').onclick = () => { $('rQty').value = Math.max(1, (+$('rQty').value || 1) - 1); updateRecForm(); };
+  $('rPlus').onclick = () => { $('rQty').value = (+$('rQty').value || 0) + 1; updateRecForm(); };
+  ['rQty', 'rPrice', 'rDisc', 'rDate'].forEach(id => $(id).addEventListener('input', updateRecForm));
+
+  function fillDefaultPrice() {
+    const it = itemById($('rItem').value);
+    if (!it) { $('rPrice').value = ''; return; }
+    $('rPrice').value = recType === 'sale' ? (it.price ?? '') : recType === 'use' ? 0 : (it.cost ?? '');
+  }
+  function updateRecForm() {
+    const it = itemById($('rItem').value);
+    const isIn = recType === 'in' || recType === 'open';
+    $('rPrice').disabled = recType === 'use';
+    $('rDisc').disabled = recType === 'use';
+    $('rPriceLbl').textContent = isIn ? '進貨單價（成本）' : recType === 'use' ? '售價（贈送／自用＝0）' : '售價（每個）';
+    $('rNoteLbl').textContent = isIn ? '備註（廠商）' : '備註（學生／用途）';
+    const qty = Math.max(0, Math.floor(+$('rQty').value || 0));
+    const t = { type:recType, qty, price:+$('rPrice').value || 0, disc:+$('rDisc').value || 0 };
+    const amt = txAmount(t);
+    $('rPackHint').textContent = it && it.packSize > 1 ? `＝ ${qtyText(it, qty)}` : '';
+    if (!it) { $('rStockInfo').textContent = ''; $('rTotal').textContent = ''; $('rCostHint').textContent = ''; return; }
+    const date = $('rDate').value || todayStr();
+    const { lots } = replay(x => x.date <= date);
+    const L = lots[it.id] || [];
+    const q = lotQty(L);
+    $('rStockInfo').innerHTML = `目前庫存：<b class="${q < 0 ? 'neg' : ''}">${esc(qtyText(it, q))}</b>` + (L.length ? `（${lotText(L).join('、')}）` : '');
+    if (isIn) {
+      $('rTotal').textContent = `成本合計 $${fmt(amt)}`;
+      $('rCostHint').textContent = qty && t.disc ? `折扣後每個 $${fmt(amt / qty)}` : '';
+    } else {
+      // 試算先進先出成本
+      let need = qty, cost = 0; const copy = L.map(l => ({ ...l }));
+      for (const l of copy) { if (need <= 0 || l.qty <= 0) continue; const k = Math.min(need, l.qty); cost += k * l.cost; need -= k; }
+      if (need > 0) cost += need * (+it.cost || 0);
+      $('rTotal').textContent = recType === 'use' ? `贈送／自用（售價 0）` : `售價合計 $${fmt(amt)}`;
+      $('rCostHint').innerHTML = `成本 $${fmt(cost)}（先進先出）` + (recType === 'sale' ? `，毛利 $${fmt(amt - cost)}` : '') +
+        (qty > q ? `　<span class="neg">⚠ 庫存不夠，仍可儲存（庫存會變負數）</span>` : '');
+    }
+  }
+  $('rSave').onclick = () => {
+    const it = itemById($('rItem').value);
+    if (!it) return toast('請先選品項', true);
+    const qty = Math.floor(+$('rQty').value || 0);
+    if (qty <= 0) return toast('數量要大於 0', true);
+    if (!$('rDate').value) return toast('請選日期', true);
+    const tx = { id:newId('t'), n:db.seq, date:$('rDate').value, type:recType, itemId:it.id, qty,
+      price: recType === 'use' ? 0 : (+$('rPrice').value || 0), disc: recType === 'use' ? 0 : (+$('rDisc').value || 0),
+      note:$('rNote').value.trim() };
+    db.txns.push(tx); save();
+    toast(`已記錄：${TYPES[recType]} ${itemLabel(it)} × ${qty}`);
+    $('rQty').value = 1; $('rDisc').value = ''; $('rNote').value = '';
+    $('recMonth').value = tx.date.slice(0, 7);
+    fillDefaultPrice(); renderRec();
+  };
+  $('recMonth').addEventListener('change', renderRec);
+
+  function txRowHtml(t, costOf) {
+    const it = itemById(t.itemId);
+    const amt = txAmount(t);
+    let right;
+    if (t.type === 'in' || t.type === 'open') right = `成本 $${fmt(amt)}`;
+    else right = `${t.type === 'sale' ? '售 $' + fmt(amt) : '售 0'}<br><span class="meta">成本 $${fmt(costOf[t.id])}</span>`;
+    const extra = [t.disc ? `折 ${fmt(t.disc)}` : '', t.note].filter(Boolean).join('・');
+    return `<li data-id="${t.id}"><span class="tag ${t.type}">${TYPES[t.type]}</span>
+      <div class="mid"><div class="nm">${esc(itemLabel(it))} × ${esc(qtyText(it, t.qty))}</div>
+      <div class="meta">${rocDate(t.date)}${extra ? '・' + esc(extra) : ''}</div></div>
+      <div class="amt">${right}</div></li>`;
+  }
+  function renderRec() {
+    const cur = $('rItem').value;
+    itemOptions($('rItem'), cur || (db.items.find(i => !i.hidden) || {}).id);
+    if (!cur) fillDefaultPrice();
+    updateRecForm();
+    const ym = $('recMonth').value;
+    const { costOf } = replay();
+    const list = sortedTxns(db.txns.filter(t => t.date.startsWith(ym))).reverse();
+    $('recList').innerHTML = list.length ? list.map(t => txRowHtml(t, costOf)).join('') : '<li class="empty" style="justify-content:center">這個月還沒有紀錄</li>';
+  }
+  $('recList').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) openTx(li.dataset.id); });
+
+  // ---------- 修改紀錄 ----------
+  let editTx = null, editTxType = null;
+  function openTx(id) {
+    editTx = db.txns.find(t => t.id === id); if (!editTx) return;
+    editTxType = editTx.type;
+    $('tType').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === editTxType));
+    $('tDate').value = editTx.date;
+    itemOptions($('tItem'), editTx.itemId, true);
+    $('tQty').value = editTx.qty; $('tPrice').value = editTx.price; $('tDisc').value = editTx.disc || ''; $('tNote').value = editTx.note || '';
+    $('txDlg').classList.add('show');
+  }
+  $('tType').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; editTxType = b.dataset.t;
+    $('tType').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  });
+  $('tCancel').onclick = () => $('txDlg').classList.remove('show');
+  $('tSave').onclick = () => {
+    const qty = Math.floor(+$('tQty').value || 0);
+    if (qty <= 0) return toast('數量要大於 0', true);
+    Object.assign(editTx, { type:editTxType, date:$('tDate').value || editTx.date, itemId:$('tItem').value, qty,
+      price: editTxType === 'use' ? 0 : (+$('tPrice').value || 0), disc: editTxType === 'use' ? 0 : (+$('tDisc').value || 0), note:$('tNote').value.trim() });
+    save(); $('txDlg').classList.remove('show'); renderAll(); toast('已修改');
+  };
+  $('tDel').onclick = () => {
+    if (!confirm('確定刪除這筆紀錄？')) return;
+    db.txns = db.txns.filter(t => t !== editTx); save();
+    $('txDlg').classList.remove('show'); renderAll(); toast('已刪除');
+  };
+
+  // ---------- 庫存 ----------
+  function renderStock() {
+    const { lots } = replay();
+    let totalVal = 0, zero = 0, h = '', lastG = null;
+    const items = sortItems(db.items.filter(i => !i.hidden || lotQty(lots[i.id])));
+    for (const it of items) {
+      const L = lots[it.id] || []; const q = lotQty(L); const v = lotVal(L);
+      totalVal += v; if (q <= 0) zero++;
+      if ((it.group || '') !== lastG) { lastG = it.group || ''; if (lastG) h += `<tr class="grp"><td colspan="5">${esc(lastG)}</td></tr>`; }
+      h += `<tr><td class="l">${esc(it.group ? '　' + it.name : it.name)}</td>
+        <td class="${q < 0 ? 'neg' : q === 0 ? 'zero' : ''}">${esc(qtyText(it, q))}</td>
+        <td class="l">${esc(lotText(L).join('、'))}</td><td>${q ? '$' + fmt(v) : ''}</td><td>$${fmt(+it.price || 0)}</td></tr>`;
+    }
+    $('stockBody').innerHTML = h || '<tr><td colspan="5" class="c">還沒有品項</td></tr>';
+    $('stockKpi').innerHTML = `<div><span>庫存總金額（成本）</span><b>$${fmt(totalVal)}</b></div>
+      <div><span>品項數</span><b>${items.length}</b></div><div><span>沒有庫存的品項</span><b>${zero}</b></div>`;
+  }
+  function sortItems(arr) {
+    // 同分類排在一起（位置以該分類第一個品項為準），沒有分類的照原順序
+    const first = new Map(); db.items.forEach((it, i) => { if (it.group && !first.has(it.group)) first.set(it.group, i); });
+    const key = it => it.group ? first.get(it.group) : db.items.indexOf(it);
+    return arr.slice().sort((a, b) => (key(a) - key(b)) || (db.items.indexOf(a) - db.items.indexOf(b)));
+  }
+
+  // ---------- 月報表 ----------
+  $('repMonth').value = todayStr().slice(0, 7);
+  $('repPrev').onclick = () => { $('repMonth').value = shiftMonth($('repMonth').value, -1); renderReport(); };
+  $('repNext').onclick = () => { $('repMonth').value = shiftMonth($('repMonth').value, 1); renderReport(); };
+  $('repMonth').addEventListener('change', renderReport);
+  $('repAll').addEventListener('change', renderReport);
+
+  function buildReport(ym) {
+    const start = ym + '-01', end = shiftMonth(ym, 1) + '-01';
+    // 期初＝月初以前的所有紀錄 + 本月登記的「期初存貨」
+    const open = replay(t => t.date < start || (t.type === 'open' && t.date < end)).lots;
+    const close = replay(t => t.date < end).lots;
+    const { costOf } = replay();
+    const month = db.txns.filter(t => t.date >= start && t.date < end && t.type !== 'open');
+    const rows = [];
+    for (const it of sortItems(db.items)) {
+      const mt = month.filter(t => t.itemId === it.id);
+      const ins = mt.filter(t => t.type === 'in'), outs = mt.filter(t => t.type !== 'in');
+      const r = {
+        it, openL: open[it.id] || [], closeL: close[it.id] || [],
+        inQty: ins.reduce((s, t) => s + t.qty, 0), inAmt: ins.reduce((s, t) => s + txAmount(t), 0),
+        inNote: ins.map(t => [t.disc ? `${fmt(t.qty * t.price)} 折 ${fmt(t.disc)}` : '', t.note].filter(Boolean).join(' ')).filter(Boolean).join('；'),
+        outQty: outs.reduce((s, t) => s + t.qty, 0), sale: outs.reduce((s, t) => s + txAmount(t), 0),
+        cost: outs.reduce((s, t) => s + (costOf[t.id] || 0), 0),
+        outNote: outs.map(t => [t.type === 'use' ? '贈送／自用' : '', t.disc ? `折 ${fmt(t.disc)}` : '', t.note].filter(Boolean).join(' ')).filter(Boolean).join('；'),
+      };
+      r.active = mt.length > 0;
+      if (r.active || lotQty(r.openL) || lotQty(r.closeL) || ($('repAll').checked && !it.hidden)) rows.push(r);
+    }
+    const sum = k => rows.reduce((s, r) => s + r[k], 0);
+    return { rows, inAmt:sum('inAmt'), sale:sum('sale'), cost:sum('cost'),
+      openVal: rows.reduce((s, r) => s + lotVal(r.openL), 0), closeVal: rows.reduce((s, r) => s + lotVal(r.closeL), 0) };
+  }
+  function reportTable(rep, forPrint) {
+    const n = v => v ? fmt(v) : '';
+    let h = `<table><thead>
+      <tr><th rowspan="2">品名</th><th colspan="2">期初存貨</th><th colspan="2">進貨</th><th colspan="3">銷售</th><th colspan="2">期末存貨</th></tr>
+      <tr><th>數量</th><th>成本</th><th>數量</th><th>金額</th><th>數量</th><th>售價</th><th>成本</th><th>數量</th><th>金額</th></tr></thead><tbody>`;
+    let lastG = null;
+    for (const r of rep.rows) {
+      const it = r.it, g = it.group || '';
+      if (g !== lastG) { lastG = g; if (g) h += `<tr class="grp"><td colspan="10">${esc(g)}</td></tr>`; }
+      const oq = lotQty(r.openL), cq = lotQty(r.closeL);
+      const openCost = lotText(r.openL).map(s => s.split(' @')[1]);
+      const openQty = lotText(r.openL).map(s => s.split(' @')[0]);
+      const multi = openCost.length > 1;
+      h += `<tr>
+        <td class="l">${esc(g ? '　' + it.name : it.name)}</td>
+        <td>${multi ? openQty.map(esc).join('<br>') : esc(oq ? qtyText(it, oq) : '')}</td>
+        <td>${multi ? openCost.map(esc).join('<br>') : (oq ? fmt(r.openL[0] ? r.openL[0].cost : 0) : `<span class="zero">${fmt(+it.cost || 0)}</span>`)}</td>
+        <td>${r.inQty ? esc(qtyText(it, r.inQty)) : ''}</td>
+        <td>${n(r.inAmt)}${r.inNote ? `<span class="sub">${esc(r.inNote)}</span>` : ''}</td>
+        <td>${r.outQty ? esc(qtyText(it, r.outQty)) : ''}</td>
+        <td>${r.outQty ? fmt(r.sale) : ''}${r.outNote ? `<span class="sub">${esc(r.outNote)}</span>` : ''}</td>
+        <td>${r.outQty ? fmt(r.cost) : ''}</td>
+        <td class="${cq < 0 ? 'neg' : ''}">${cq ? esc(qtyText(it, cq)) : (r.active || oq ? '0' : '')}</td>
+        <td>${n(lotVal(r.closeL))}</td></tr>`;
+    }
+    if (!rep.rows.length) h += `<tr><td colspan="10" class="c">這個月沒有資料</td></tr>`;
+    h += `</tbody><tfoot><tr><td class="l">合計</td><td></td><td>${fmt(rep.openVal)}</td><td></td><td>${fmt(rep.inAmt)}</td><td></td>
+      <td>${fmt(rep.sale)}</td><td>${fmt(rep.cost)}</td><td></td><td>${fmt(rep.closeVal)}</td></tr>
+      <tr><td class="l">毛利</td><td colspan="9" style="text-align:left">售價 ${fmt(rep.sale)} − 成本 ${fmt(rep.cost)} ＝ <b>${fmt(rep.sale - rep.cost)}</b></td></tr></tfoot></table>`;
+    return h;
+  }
+  function renderReport() {
+    const ym = $('repMonth').value || todayStr().slice(0, 7);
+    const rep = buildReport(ym);
+    $('repKpi').innerHTML = `<div><span>${rocYM(ym)}・進貨</span><b>$${fmt(rep.inAmt)}</b></div>
+      <div><span>銷售（售價）</span><b>$${fmt(rep.sale)}</b></div>
+      <div><span>銷售成本</span><b>$${fmt(rep.cost)}</b></div>
+      <div><span>毛利</span><b style="color:${rep.sale - rep.cost < 0 ? 'var(--red)' : 'var(--green)'}">$${fmt(rep.sale - rep.cost)}</b></div>`;
+    $('repTable').innerHTML = reportTable(rep);
+    return rep;
+  }
+  $('repPrint').onclick = () => {
+    const ym = $('repMonth').value; const rep = buildReport(ym);
+    $('printArea').innerHTML = `<h1>${esc(db.settings.title || '教具進銷存報表')}</h1><div class="ym">${rocYM(ym)}</div>${reportTable(rep, true)}
+      <div class="sign"><span>製表：＿＿＿＿＿＿</span><span>主任：＿＿＿＿＿＿</span></div>`;
+    window.print();
+  };
+  $('repCsv').onclick = () => {
+    const ym = $('repMonth').value; const rep = buildReport(ym);
+    const rows = [['分類', '品名', '期初數量', '期初成本明細', '期初金額', '進貨數量', '進貨金額', '進貨備註', '銷售數量', '售價', '銷售成本', '銷售備註', '期末數量', '期末金額']];
+    for (const r of rep.rows) rows.push([r.it.group || '', r.it.name, lotQty(r.openL), lotText(r.openL).join(' / '), r2(lotVal(r.openL)),
+      r.inQty || '', r.inAmt ? r2(r.inAmt) : '', r.inNote, r.outQty || '', r.outQty ? r2(r.sale) : '', r.outQty ? r2(r.cost) : '', r.outNote, lotQty(r.closeL), r2(lotVal(r.closeL))]);
+    rows.push(['', '合計', '', '', r2(rep.openVal), '', r2(rep.inAmt), '', '', r2(rep.sale), r2(rep.cost), '', '', r2(rep.closeVal)]);
+    rows.push(['', '毛利', '', '', '', '', '', '', '', r2(rep.sale - rep.cost)]);
+    const csv = rows.map(r => r.map(v => { v = String(v ?? ''); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }).join(',')).join('\r\n');
+    download(`進銷存_${rocYM(ym).replace(/\s/g, '')}.csv`, '﻿' + csv, 'text/csv');
+  };
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  // ---------- 品項 ----------
+  let editItem = null;
+  function renderItems() {
+    $('itemCount').textContent = db.items.length;
+    const { lots } = replay();
+    $('itemList').innerHTML = sortItems(db.items).map(it => `<li data-id="${it.id}" style="${it.hidden ? 'opacity:.5' : ''}">
+      <div class="mid"><div class="nm">${esc(itemLabel(it))}${it.hidden ? '（停用）' : ''}</div>
+      <div class="meta">成本 $${fmt(+it.cost || 0)}・售價 $${fmt(+it.price || 0)}${it.packSize > 1 ? `・1${esc(it.packName || '組')}=${it.packSize}${esc(it.unit || '')}` : ''}</div></div>
+      <div class="amt">庫存 ${esc(qtyText(it, lotQty(lots[it.id])))}</div></li>`).join('') || '<li class="empty" style="justify-content:center">還沒有品項，按「＋ 新增品項」，或到「備份／設定」載入範例資料</li>';
+    $('groupList').innerHTML = [...new Set(db.items.map(i => i.group).filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('');
+  }
+  $('itemList').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) openItem(itemById(li.dataset.id)); });
+  $('itemAdd').onclick = () => openItem(null);
+  function openItem(it) {
+    editItem = it;
+    $('iTitle').textContent = it ? '修改品項' : '新增品項';
+    $('iGroup').value = it ? it.group || '' : ''; $('iName').value = it ? it.name : '';
+    $('iCost').value = it ? it.cost ?? '' : ''; $('iPrice').value = it ? it.price ?? '' : '';
+    $('iUnit').value = it ? it.unit || '' : ''; $('iPackName').value = it ? it.packName || '' : ''; $('iPackSize').value = it && it.packSize ? it.packSize : '';
+    $('iHidden').checked = !!(it && it.hidden);
+    $('iDelRow').style.display = it ? '' : 'none';
+    $('itemDlg').classList.add('show');
+    setTimeout(() => $(it ? 'iCost' : 'iName').focus(), 50);
+  }
+  $('iCancel').onclick = () => $('itemDlg').classList.remove('show');
+  $('iSave').onclick = () => {
+    const name = $('iName').value.trim();
+    if (!name) return toast('請輸入品名', true);
+    const group = $('iGroup').value.trim();
+    if (db.items.some(i => i !== editItem && i.name === name && (i.group || '') === group)) return toast('已經有同名的品項', true);
+    const v = { group, name, cost: +$('iCost').value || 0, price: +$('iPrice').value || 0, unit: $('iUnit').value.trim(),
+      packName: $('iPackName').value.trim(), packSize: Math.floor(+$('iPackSize').value || 0), hidden: $('iHidden').checked };
+    if (editItem) Object.assign(editItem, v); else db.items.push(Object.assign({ id:newId('i') }, v));
+    save(); $('itemDlg').classList.remove('show'); renderAll(); toast('已儲存品項');
+  };
+  $('iDel').onclick = () => {
+    const used = db.txns.filter(t => t.itemId === editItem.id).length;
+    if (used) { if (!confirm(`「${itemLabel(editItem)}」有 ${used} 筆紀錄，建議改用「停用」。\n仍要刪除品項和這 ${used} 筆紀錄嗎？`)) return; }
+    else if (!confirm(`確定刪除「${itemLabel(editItem)}」？`)) return;
+    db.txns = db.txns.filter(t => t.itemId !== editItem.id);
+    db.items = db.items.filter(i => i !== editItem); save();
+    $('itemDlg').classList.remove('show'); renderAll(); toast('已刪除品項');
+  };
+
+  // ---------- 備份／設定 ----------
+  $('setTitle').addEventListener('change', () => { db.settings.title = $('setTitle').value.trim(); save(); toast('已儲存標題'); });
+  $('bkDown').onclick = () => {
+    db.settings.lastBackup = new Date().toISOString(); save();
+    download(`教具進銷存備份_${todayStr()}.json`, JSON.stringify(db, null, 1), 'application/json');
+    renderMore();
+  };
+  $('bkUp').onclick = () => $('bkFile').click();
+  $('bkFile').onchange = async () => {
+    const f = $('bkFile').files[0]; $('bkFile').value = ''; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!Array.isArray(d.items) || !Array.isArray(d.txns)) throw new Error('格式不對');
+      if (!confirm(`備份檔有 ${d.items.length} 個品項、${d.txns.length} 筆紀錄。\n還原會取代目前所有資料，確定嗎？`)) return;
+      db = Object.assign({ settings:{}, seq:1 }, d); save(); renderAll(); toast('已還原');
+    } catch (e) { toast('讀取備份失敗：' + e.message, true); }
+  };
+  $('wipeBtn').onclick = () => {
+    if (!confirm('確定清除全部品項和紀錄？（建議先下載備份）')) return;
+    if (!confirm('再確認一次：清除後無法復原。')) return;
+    db = { items:[], txns:[], settings:db.settings, seq:1 }; save(); renderAll(); toast('已清除');
+  };
+  $('seedBtn').onclick = () => {
+    if (db.items.length && !confirm('目前已有資料，範例會加在後面（同名品項不重複新增）。繼續嗎？')) return;
+    // [分類, 品名, 成本, 售價, 單位, 包裝名, 每包數量, 期初數量]
+    const seed = [
+      ['三角筆', '6B', 150, 166, '支', '', 0, 8],
+      ['三角筆', '4B', 150, 166, '支', '', 0, 6],
+      ['三角筆', '2B', 150, 166, '支', '', 0, 3],
+      ['', '握筆器', 79, 88, '個', '', 0, 9],
+      ['', '延長桿', 8, 0, '支', '組', 3, 11],
+      ['點讀筆', '國語全', 1706, 2156, '支', '', 0, 0],
+      ['點讀筆', '英文全', 2258, 2949, '支', '', 0, 0],
+      ['點讀筆', '國+英', 2396, 2990, '支', '', 0, 0],
+      ['', 'AI.AII 筆順本', 50, 50, '本', '', 0, 4],
+      ['', 'BI.BII 筆順本', 50, 50, '本', '', 0, 2],
+      ['', '收納盒', 95, 120, '個', '', 0, 0],
+      ['', 'N 指引', 150, 0, '本', '', 0, 0],
+      ['', 'E 記憶卡', 897, 1358, '套', '', 0, 0],
+      ['', 'E 教材綴夾', 110, 0, '個', '', 0, 0],
+      ['', '收費袋', 80, 0, '包', '', 0, 0],
+      ['', '合格狀', 130, 0, '包', '', 0, 0],
+      ['', 'E 5A-28 解答', 50, 0, '本', '', 0, 0],
+    ];
+    let added = 0;
+    for (const [group, name, cost, price, unit, packName, packSize, q] of seed) {
+      if (db.items.some(i => i.name === name && (i.group || '') === group)) continue;
+      const it = { id:newId('i'), group, name, cost, price, unit, packName, packSize, hidden:false };
+      db.items.push(it); added++;
+      if (q) db.txns.push({ id:newId('t'), n:db.seq, date:'2026-12-01', type:'open', itemId:it.id, qty:q, price:cost, disc:0, note:'115/11 月底結存' });
+    }
+    if (!db.settings.title) db.settings.title = '教具進銷存報表';
+    save(); renderAll(); toast(`已載入 ${added} 個品項`);
+  };
+  function renderMore() {
+    $('setTitle').value = db.settings.title || '';
+    const lb = db.settings.lastBackup;
+    $('bkInfo').textContent = `目前 ${db.items.length} 個品項、${db.txns.length} 筆紀錄。` + (lb ? `上次備份：${new Date(lb).toLocaleString('zh-TW')}` : '還沒有備份過。');
+  }
+
+  function renderAll() {
+    const tab = (document.querySelector('nav button.on') || {}).dataset?.tab;
+    if (tab === 'rec') renderRec();
+    else if (tab === 'stock') renderStock();
+    else if (tab === 'report') renderReport();
+    else if (tab === 'items') renderItems();
+    else renderMore();
+  }
+  renderAll();
+})();
+</script>
+</body>
+</html>

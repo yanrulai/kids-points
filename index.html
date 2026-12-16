@@ -151,6 +151,8 @@
     <input id="cfgPin" type="password">
     <label>這台手機的名稱（會記錄在紀錄表）</label>
     <input id="cfgDev" placeholder="例如：櫃台1">
+    <label>點數 QR Code 連續掃描間隔（秒）：對著鏡頭時每隔幾秒再算一次</label>
+    <input id="cfgRepeat" type="number" inputmode="decimal" min="0.5" max="5" step="0.5" placeholder="1">
     <div class="actions">
       <button class="btn-cancel" id="cfgClose">關閉</button>
       <button class="btn-pay" id="cfgSave">儲存並測試</button>
@@ -177,7 +179,7 @@
   const CFG_KEY = 'kidsPointsCfg';
 
   /* ---------- 設定 ---------- */
-  let cfg = { api: '', pin: '', device: '' };
+  let cfg = { api: '', pin: '', device: '', repeat: 1 };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) {}
   // 支援用網址帶入設定：index.html#api=...&pin=...&device=...
   if (location.hash.length > 1) {
@@ -192,13 +194,14 @@
   $('devName').textContent = cfg.device;
 
   function openSettings() {
-    $('cfgApi').value = cfg.api; $('cfgPin').value = cfg.pin; $('cfgDev').value = cfg.device; $('cfgMsg').textContent = '';
+    $('cfgApi').value = cfg.api; $('cfgPin').value = cfg.pin; $('cfgDev').value = cfg.device; $('cfgRepeat').value = cfg.repeat; $('cfgMsg').textContent = '';
     $('settings').classList.add('show');
   }
   $('btnSettings').onclick = openSettings;
   $('cfgClose').onclick = () => $('settings').classList.remove('show');
   $('cfgSave').onclick = async () => {
     cfg.api = $('cfgApi').value.trim(); cfg.pin = $('cfgPin').value.trim(); cfg.device = $('cfgDev').value.trim() || cfg.device;
+    cfg.repeat = Math.min(5, Math.max(0.5, Number($('cfgRepeat').value) || 1));
     localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
     $('devName').textContent = cfg.device;
     $('cfgMsg').textContent = '測試連線中…';
@@ -325,7 +328,7 @@
     const c = cart.find(x => x.id === code);
     if (c) c.qty++; else cart.push({ id: code, qty: 1 });
     txId = null;
-    beep(true); toast(`− ${pts} 點`);
+    beep(true); toast(`− ${pts} 點（×${cart.find(x => x.id === code).qty}）　合計 ${total()} 點`);
     render();
   }
 
@@ -441,15 +444,24 @@
   $('manualPts').addEventListener('keydown', e => { if (e.key === 'Enter') manualPts(); });
 
   /* ---------- 相機 ---------- */
-  let lastCode = '', lastTime = 0;
+  let lastCode = '', lastTime = 0;          // 小孩 QR：最後一次「看到」的時間
+  let lastPts = '', lastPtsTime = 0;        // 點數 QR：最後一次「算進去」的時間
   function onScan(text) {
     const now = Date.now();
     if ($('doneBox').classList.contains('show') || $('settings').classList.contains('show')) return;
-    // 同一個條碼要先離開鏡頭約 1.5 秒才會再算一次（要拿兩個同樣的獎品可以按「+」）
-    const same = text === lastCode && now - lastTime < 1500;
-    lastCode = text; lastTime = now;
+    const code = String(text || '').trim().toUpperCase();
+    if (ptsOf(code) > 0) {
+      // 點數 QR：像超商掃描槍，對著鏡頭每隔 cfg.repeat 秒就再算一次（可以連續掃同一張）
+      if (code === lastPts && now - lastPtsTime < (Number(cfg.repeat) || 1) * 1000) return;
+      lastPts = code; lastPtsTime = now;
+      handleCode(code);
+      return;
+    }
+    // 小孩 QR：要先離開鏡頭約 1.5 秒才會再算一次，避免一直跳提示
+    const same = code === lastCode && now - lastTime < 1500;
+    lastCode = code; lastTime = now;
     if (same) return;
-    handleCode(text);
+    handleCode(code);
   }
   $('btnCam').onclick = startCamera;
 
@@ -543,7 +555,7 @@
       const img = await createImageBitmap(f);
       const codes = await d.detect(img);
       if (!codes.length) { beep(false); toast('照片裡找不到 QR Code，請再拍一次（拍清楚、不要太遠）', true); }
-      else { lastCode = ''; onScan(codes[0].rawValue); }
+      else { lastCode = ''; lastPts = ''; onScan(codes[0].rawValue); }
     } catch (e) { toast('辨識失敗：' + (e.message || e), true); }
     finally {
       setBusy(false);

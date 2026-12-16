@@ -18,7 +18,7 @@
   #msg { padding:8px 14px 0; font-size:14px; color:#57606a; }
   #pages { padding:14px 0 30px; display:flex; flex-direction:column; align-items:center; gap:14px; }
   /* A4 紙張 */
-  .page { width:210mm; height:297mm; background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.18); padding:8mm; overflow:hidden; display:grid; align-content:start; justify-content:start; }
+  .page { width:210mm; height:297mm; background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.18); padding:6mm; overflow:hidden; display:grid; align-content:start; justify-content:start; }
   .page-no { font-size:12px; color:#57606a; margin-bottom:-8px; }
   .lbl { border:0.25mm dashed #9aa; margin:0 -0.125mm -0.25mm 0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; overflow:hidden; }
   .lbl .t { font-weight:800; line-height:1.15; white-space:nowrap; }
@@ -93,19 +93,23 @@
   const urlNames = new URLSearchParams(location.search).get('names');
   if (urlNames) $('names').value = urlNames;
 
+  // QR 四周要留白（quiet zone）掃描才讀得到；mm 是黑白方塊本身的大小，外圍再加 QZ 格白邊
+  const QZ = 3;
+  const qrTotal = mm => mm * (21 + 2 * QZ) / 21;   // 編號和點數都是最小版本的 QR（21 格）
   function qrSvg(text, mm) {
     const q = qrcode(0, 'M'); q.addData(text); q.make();
+    const n = q.getModuleCount();
     const holder = document.createElement('div');
-    holder.innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });   // 內容由程式庫產生，只含路徑
+    holder.innerHTML = q.createSvgTag({ cellSize: 4, margin: 4 * QZ, scalable: true });   // 內容由程式庫產生，只含路徑
     const svg = holder.firstChild;
-    svg.style.width = svg.style.height = mm + 'mm';
+    svg.style.width = svg.style.height = (mm * (n + 2 * QZ) / n) + 'mm';
     return svg;
   }
 
   /* ---------- A4 排版 ----------
-     A4 = 210 × 297 mm，四邊留 8 mm，可用 194 × 281 mm。
+     A4 = 210 × 297 mm，四邊留 6 mm，可用 198 × 285 mm。
      依 QR 大小與字體算出每張卡片的寬高，再算一頁放幾欄幾列。 */
-  const AREA_W = 194, AREA_H = 281;
+  const AREA_W = 198, AREA_H = 285;
   function layout(items, kind) {
     const qr = Number($('qr').value);                     // mm
     const f = Number($('font').value);
@@ -114,8 +118,9 @@
     // 卡片寬度以一般名字（最多 4 個字）計算；更長的名字會自動縮小字體
     const longest = Math.min(4, Math.max(...items.map(it => [...it.title].length), 2));
     const textW = longest * titleMM * 1.02 + 6;
-    let cardW = Math.max(qr + 8, textW);
-    let cardH = 5 + titleMM * 1.2 + (subMM ? subMM * 1.2 + 1 : 2) + qr + 2;
+    const qrT = qrTotal(qr);
+    let cardW = Math.max(qrT + 0.5, textW);              // QR 的白邊就當作卡片左右留白
+    let cardH = 3 + titleMM * 1.2 + (subMM ? subMM * 1.2 : 0) + qrT;
     const cols = Math.max(1, Math.floor(AREA_W / cardW));
     const rows = Math.max(1, Math.floor(AREA_H / cardH));
     cardW = Math.min(AREA_W / cols, cardW * 1.6);         // 平均分配寬度，比較好裁切
@@ -132,7 +137,7 @@
         const t = document.createElement('div'); t.className = 't'; t.textContent = it.title; t.style.fontSize = Math.min(titleMM, (cardW - 4) / ([...it.title].length * 1.02)) + 'mm';
         c.appendChild(t);
         if (it.sub) { const s = document.createElement('div'); s.className = 's'; s.textContent = it.sub; s.style.fontSize = subMM + 'mm'; c.appendChild(s); }
-        const svg = qrSvg(it.code, qr); svg.style.marginTop = (subMM ? 1.2 : 2) + 'mm'; c.appendChild(svg);
+        c.appendChild(qrSvg(it.code, qr));
         page.appendChild(c);
       });
       pages.append(no, page);
@@ -177,7 +182,8 @@
       const box = document.createElement('div'); box.className = 'setup';
       const h = document.createElement('h3'); h.textContent = '用手機內建相機掃描這個 QR Code，就會開啟已設定好的掃描頁';
       box.appendChild(h);
-      box.appendChild(qrSvg(base + '#' + new URLSearchParams({ api: cfg.api, pin: cfg.pin || '' }).toString(), 60));
+      const setupSvg = qrSvg(base + '#' + new URLSearchParams({ api: cfg.api, pin: cfg.pin || '' }).toString(), 55);
+      setupSvg.style.width = setupSvg.style.height = '240px'; box.appendChild(setupSvg);
       const p = document.createElement('p'); p.className = 'noprint'; p.style.fontSize = '12px';
       p.textContent = '⚠ 此 QR 內含密碼，活動結束後請勿外流。';
       box.appendChild(p); pages.appendChild(box);

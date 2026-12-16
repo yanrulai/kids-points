@@ -22,6 +22,8 @@
   #reader video { width:100% !important; height:100% !important; object-fit:cover; }
   #camStart { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:#fff; }
   #camStart button { font-size:18px; padding:12px 22px; border-radius:12px; border:0; background:var(--blue); color:#fff; }
+  #guide { position:absolute; left:50%; top:50%; width:min(62vw, 26vh); aspect-ratio:1; transform:translate(-50%,-50%);
+           border:3px solid rgba(255,255,255,.75); border-radius:14px; pointer-events:none; display:none; box-shadow:0 0 0 2000px rgba(0,0,0,.12); }
   #flash { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .25s; }
   main { flex:1; overflow:auto; padding:12px; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
   .card { background:var(--card); border-radius:14px; padding:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:12px; }
@@ -87,6 +89,7 @@
     <button id="btnCam">📷 開啟相機掃描</button>
     <small>第一次會詢問相機權限，請按「允許」</small>
   </div>
+  <div id="guide"></div>
   <div id="flash"></div>
 </div>
 
@@ -448,15 +451,18 @@
     if (typeof Html5Qrcode === 'undefined') { toast('掃描元件載入失敗，請檢查網路後重新整理', true); return; }
     const F = Html5QrcodeSupportedFormats;
     const scanner = new Html5Qrcode('reader', {
-      formatsToSupport: [F.QR_CODE, F.CODE_128],
+      formatsToSupport: [F.QR_CODE],
       experimentalFeatures: { useBarCodeDetectorIfSupported: true },
       verbose: false,
     });
     try {
+      // 掃描整個畫面（不限定中間框框），QR Code 拿近拿遠都讀得到
       await scanner.start({ facingMode: 'environment' },
-        { fps: 12, qrbox: (w, h) => ({ width: Math.floor(Math.min(w * 0.8, 340)), height: Math.floor(Math.min(h * 0.6, 200)) }) },
+        { fps: 15,
+          videoConstraints: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } },
         onScan, () => {});
       $('camStart').style.display = 'none';
+      $('guide').style.display = 'block';
     } catch (e) {
       toast('無法開啟相機：' + (e && e.message ? e.message : e) + '。可以改用手動輸入。', true);
     }

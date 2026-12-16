@@ -51,11 +51,7 @@
   <label class="opt" data-for="pts">點數 <input id="values" value="10, 20, 30, 50, 100, 200, 300, 500" style="width:230px"></label>
   <label class="opt" data-for="kids">只印這些人 <input id="names" placeholder="空白＝全部；多人用逗號分開" style="width:220px"></label>
   <label class="opt" data-for="kids pts">QR 大小
-    <select id="qr">
-      <option value="25">2.5 公分</option><option value="30">3 公分</option><option value="35">3.5 公分</option>
-      <option value="40">4 公分</option><option value="50">5 公分</option><option value="60">6 公分</option>
-      <option value="70">7 公分</option><option value="80">8 公分</option><option value="100">10 公分</option>
-    </select>
+    <select id="qr"></select>
   </label>
   <label class="opt" data-for="kids pts">字體
     <select id="font">
@@ -74,6 +70,12 @@
   const $ = id => document.getElementById(id);
   let cfg = {};
   try { cfg = JSON.parse(localStorage.getItem('kidsPointsCfg') || '{}'); } catch (e) {}
+
+  // QR 大小選項：1～10 公分，每 0.5 公分一格（值以 mm 表示）
+  for (let mm = 10; mm <= 100; mm += 5) {
+    const o = document.createElement('option'); o.value = mm; o.textContent = (mm / 10) + ' 公分';
+    $('qr').appendChild(o);
+  }
 
   // 記住每種類型的設定
   const PREF_KEY = 'kidsPointsLabelPrefs';
@@ -147,6 +149,10 @@
   }
   window.addEventListener('resize', fitScreen);
 
+  function smallTip() {
+    return Number($('qr').value) < 20 ? '　⚠ QR 小於 2 公分時，掃描要把手機靠近一點，建議先印一張試掃。' : '';
+  }
+
   let kidsCache = null;
   async function render() {
     const kind = $('kind').value;
@@ -159,7 +165,7 @@
       const vals = [...new Set($('values').value.split(/[^\d]+/).map(Number).filter(n => n >= 1 && n <= 100000))].sort((a, b) => a - b);
       if (!vals.length) { $('pages').textContent = ''; $('msg').textContent = '請在「點數」欄輸入要產生的點數，用逗號分開，例如 10, 50, 100'; return; }
       const r = layout(rep(vals.map(v => ({ title: `${v} 點`, code: 'PT' + v }))), 'pts');
-      $('msg').textContent = `${vals.length} 種點數，每頁 ${r.cols} × ${r.rows} 張，共 ${r.total} 頁。同一張 QR 可以重複掃。`;
+      $('msg').textContent = `${vals.length} 種點數，每頁 ${r.cols} × ${r.rows} 張，共 ${r.total} 頁。同一張 QR 可以重複掃。` + smallTip();
       return;
     }
 
@@ -193,7 +199,7 @@
     if (!list.length) { $('pages').textContent = ''; $('msg').textContent = '找不到符合的名字：' + missing.join('、'); return; }
     const r = layout(rep(list.map(k => ({ title: k.name, sub: `${k.points} 點`, code: k.id }))), 'kids');
     $('msg').textContent = `${list.length} 位小孩，每頁 ${r.cols} × ${r.rows} 張，共 ${r.total} 頁。點數是試算表上目前的點數。`
-      + (missing.length ? `（找不到：${missing.join('、')}）` : '');
+      + (missing.length ? `（找不到：${missing.join('、')}）` : '') + smallTip();
   }
 
   function applyPref() { const p = pref($('kind').value); if (p.qr) $('qr').value = p.qr; if (p.font) $('font').value = p.font; }

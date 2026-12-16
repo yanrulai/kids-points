@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f6feb">
 <title>點數換獎掃描</title>
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/iife/ponyfill.js"></script>
 <style>
   :root { --blue:#1f6feb; --green:#1a7f37; --red:#cf222e; --bg:#f4f6fa; --card:#fff; --text:#1f2328; --muted:#656d76; }
   * { box-sizing: border-box; }
@@ -18,8 +18,10 @@
   header .dev { font-size:13px; opacity:.85; }
   header button { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:8px; padding:6px 10px; font-size:15px; }
   #camWrap { position:relative; background:#000; height:34vh; min-height:200px; overflow:hidden; }
-  #reader { width:100%; height:100%; }
-  #reader video { width:100% !important; height:100% !important; object-fit:cover; }
+  #video { width:100%; height:100%; object-fit:cover; display:block; }
+  #camStatus { position:absolute; left:8px; bottom:6px; font-size:11px; color:rgba(255,255,255,.7); pointer-events:none; }
+  #btnPhoto { position:absolute; right:10px; bottom:10px; font-size:15px; padding:8px 12px; border-radius:20px; border:0;
+              background:rgba(255,255,255,.92); color:#1f2328; z-index:3; }
   #camStart { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; color:#fff; }
   #camStart button { font-size:18px; padding:12px 22px; border-radius:12px; border:0; background:var(--blue); color:#fff; }
   #guide { position:absolute; left:50%; top:50%; width:min(62vw, 26vh); aspect-ratio:1; transform:translate(-50%,-50%);
@@ -84,13 +86,16 @@
 </header>
 
 <div id="camWrap">
-  <div id="reader"></div>
+  <video id="video" playsinline muted autoplay></video>
   <div id="camStart">
     <button id="btnCam">📷 開啟相機掃描</button>
     <small>第一次會詢問相機權限，請按「允許」</small>
   </div>
   <div id="guide"></div>
   <div id="flash"></div>
+  <div id="camStatus"></div>
+  <button id="btnPhoto">📸 拍照掃描</button>
+  <input id="photoInput" type="file" accept="image/*" capture="environment" hidden>
 </div>
 
 <main>
@@ -446,27 +451,105 @@
     if (same) return;
     handleCode(text);
   }
-  $('btnCam').onclick = async () => {
-    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {}
-    if (typeof Html5Qrcode === 'undefined') { toast('掃描元件載入失敗，請檢查網路後重新整理', true); return; }
-    const F = Html5QrcodeSupportedFormats;
-    const scanner = new Html5Qrcode('reader', {
-      formatsToSupport: [F.QR_CODE],
-      experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-      verbose: false,
+  $('btnCam').onclick = startCamera;
+
+  /* 辨識引擎：手機本身支援就用內建的（Android Chrome），否則用 ZXing（iPhone Safari 等） */
+  const ZX = window.BarcodeDetectionAPI;
+  if (ZX) {
+    // wasm 檔和程式放在同一個 CDN，並且先在背景載入
+    ZX.setZXingModuleOverrides({
+      locateFile: (path, prefix) => path.endsWith('.wasm')
+        ? `https://cdn.jsdelivr.net/npm/zxing-wasm@${ZX.ZXING_WASM_VERSION}/dist/reader/${path}` : prefix + path,
     });
+    try { ZX.prepareZXingModule({ fireImmediately: true }); } catch (e) {}
+  }
+  let detector = null, engine = '';
+  async function getDetector() {
+    if (detector) return detector;
     try {
-      // 掃描整個畫面（不限定中間框框），QR Code 拿近拿遠都讀得到
-      await scanner.start({ facingMode: 'environment' },
-        { fps: 15,
-          videoConstraints: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } },
-        onScan, () => {});
+      if ('BarcodeDetector' in window && (await window.BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
+        detector = new window.BarcodeDetector({ formats: ['qr_code'] }); engine = '內建';
+        return detector;
+      }
+    } catch (e) {}
+    if (!ZX) throw new Error('掃描元件載入失敗，請檢查網路後重新整理');
+    detector = new ZX.BarcodeDetector({ formats: ['qr_code'] }); engine = 'ZXing';
+    return detector;
+  }
+
+  let stream = null, scanning = false;
+  const video = $('video');
+  function setStatus(t) { $('camStatus').textContent = t; }
+
+  async function startCamera() {
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (e) {}
+    $('btnCam').disabled = true; $('btnCam').textContent = '開啟中…';
+    try {
+      await getDetector();
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      });
+      video.srcObject = stream;
+      await video.play();
+      stream.getVideoTracks()[0].addEventListener('ended', stopCamera);
       $('camStart').style.display = 'none';
       $('guide').style.display = 'block';
+      scanning = true;
+      setStatus(`掃描中・${engine}・${video.videoWidth}×${video.videoHeight}`);
+      scanLoop();
     } catch (e) {
-      toast('無法開啟相機：' + (e && e.message ? e.message : e) + '。可以改用手動輸入。', true);
+      const m = e && e.name === 'NotAllowedError' ? '相機權限被拒絕，請到 設定 → Safari → 相機 改成「允許」'
+              : (e && e.message ? e.message : String(e));
+      toast('無法開啟相機：' + m + '。可以改用「拍照掃描」或手動輸入。', true);
+    } finally { $('btnCam').disabled = false; $('btnCam').textContent = '📷 開啟相機掃描'; }
+  }
+
+  function stopCamera() {
+    scanning = false;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    $('camStart').style.display = ''; $('guide').style.display = 'none'; setStatus('');
+  }
+
+  // 用相機原始解析度整張畫面辨識，QR Code 拿近拿遠、在畫面哪裡都讀得到
+  async function scanLoop() {
+    while (scanning) {
+      const t0 = performance.now();
+      try {
+        if (video.readyState >= 2 && !document.hidden) {
+          const codes = await detector.detect(video);
+          for (const c of codes) if (c.rawValue) onScan(c.rawValue);
+        }
+      } catch (e) { /* 單張失敗就跳過 */ }
+      await new Promise(r => setTimeout(r, Math.max(30, 120 - (performance.now() - t0))));
     }
-  };
+  }
+
+  // iPhone 切到別的 App 再回來，相機會被停掉：回來時自動重開
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && stream && stream.getVideoTracks().every(t => t.readyState === 'ended')) { stopCamera(); startCamera(); }
+  });
+
+  /* 備用：用手機內建相機拍一張照片來辨識（會自動對焦，最穩定） */
+  $('btnPhoto').onclick = () => $('photoInput').click();
+  $('photoInput').addEventListener('change', async () => {
+    const f = $('photoInput').files[0];
+    $('photoInput').value = '';
+    if (!f) return;
+    setBusy(true);
+    try {
+      const d = await getDetector();
+      const img = await createImageBitmap(f);
+      const codes = await d.detect(img);
+      if (!codes.length) { beep(false); toast('照片裡找不到 QR Code，請再拍一次（拍清楚、不要太遠）', true); }
+      else { lastCode = ''; onScan(codes[0].rawValue); }
+    } catch (e) { toast('辨識失敗：' + (e.message || e), true); }
+    finally {
+      setBusy(false);
+      if (stream && video.paused) video.play().catch(() => {});
+    }
+  });
 
   render();
   if (!cfg.api) openSettings(); else loadData().catch(e => toast(e.message, true));

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6feb">
+<title>名單管理</title>
+<style>
+  :root { --blue:#1f6feb; --green:#1a7f37; --red:#cf222e; --bg:#f4f6fa; --text:#1f2328; --muted:#656d76; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; background:var(--bg); color:var(--text); }
+  header { background:var(--blue); color:#fff; display:flex; align-items:center; gap:10px; padding:12px 14px; padding-top:calc(12px + env(safe-area-inset-top)); position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; flex:1; }
+  header a { color:#fff; font-size:15px; text-decoration:none; background:rgba(255,255,255,.18); padding:6px 10px; border-radius:8px; }
+  main { max-width:720px; margin:0 auto; padding:12px; }
+  .tools { display:flex; gap:8px; margin-bottom:10px; }
+  .tools input { flex:1; font-size:17px; padding:10px 12px; border:1px solid #d0d7de; border-radius:10px; }
+  button { font-family:inherit; }
+  .btn { font-size:16px; padding:10px 14px; border-radius:10px; border:0; background:#e7ecf3; color:var(--text); }
+  .btn.primary { background:var(--blue); color:#fff; }
+  .btn.green { background:var(--green); color:#fff; }
+  .btn.red { background:#fff; color:var(--red); border:1px solid var(--red); }
+  #summary { color:var(--muted); font-size:14px; margin:4px 2px 8px; }
+  ul#list { list-style:none; margin:0; padding:0; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  ul#list li { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid #eef0f3; cursor:pointer; }
+  ul#list li:last-child { border-bottom:0; }
+  ul#list li:active { background:#f4f6fa; }
+  ul#list .nm { flex:1; font-size:18px; }
+  ul#list .pt { font-size:18px; font-weight:700; color:var(--blue); }
+  ul#list .chev { color:#aab; }
+  .empty { padding:20px; text-align:center; color:var(--muted); }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:flex-end; justify-content:center; z-index:20; }
+  .overlay.show { display:flex; }
+  @media (min-width:600px) { .overlay { align-items:center; } }
+  .dialog { background:#fff; width:100%; max-width:460px; border-radius:18px 18px 0 0; padding:20px; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+  @media (min-width:600px) { .dialog { border-radius:18px; } }
+  .dialog h2 { margin:0 0 12px; font-size:20px; }
+  .dialog label { display:block; font-size:14px; color:var(--muted); margin:12px 0 4px; }
+  .dialog input { width:100%; font-size:20px; padding:10px 12px; border:1px solid #d0d7de; border-radius:10px; }
+  .adj { display:grid; grid-template-columns:repeat(6, 1fr); gap:6px; margin-top:8px; }
+  .adj button { font-size:15px; padding:8px 0; border-radius:8px; border:0; background:#eef2f7; }
+  .row { display:flex; gap:10px; margin-top:16px; }
+  .row .btn { flex:1; padding:13px; font-size:17px; }
+  #msg { min-height:20px; font-size:14px; color:var(--red); margin-top:10px; }
+  #toast { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#333; color:#fff; padding:10px 16px; border-radius:10px; font-size:16px; display:none; z-index:30; max-width:92vw; text-align:center; }
+  #toast.err { background:var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <h1>👧 名單管理</h1>
+  <a href="labels.html">🖨 列印</a>
+  <a href="index.html">← 掃描</a>
+</header>
+<main>
+  <div class="tools">
+    <input id="q" type="search" placeholder="搜尋姓名" autocomplete="off">
+    <button class="btn primary" id="btnAdd">＋ 新增</button>
+  </div>
+  <div id="summary">讀取中…</div>
+  <ul id="list"></ul>
+</main>
+
+<div class="overlay" id="edit">
+  <div class="dialog">
+    <h2 id="editTitle"></h2>
+    <label>姓名</label>
+    <input id="fName" autocomplete="off">
+    <label>點數</label>
+    <input id="fPoints" type="number" inputmode="numeric" min="0">
+    <div class="adj" id="adj"></div>
+    <div id="msg"></div>
+    <div class="row">
+      <button class="btn" id="btnClose">取消</button>
+      <button class="btn green" id="btnSave">儲存</button>
+    </div>
+    <div class="row" id="rowMore">
+      <button class="btn" id="btnPrint">🖨 列印這位的 QR</button>
+      <button class="btn red" id="btnDel">刪除</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  let cfg = {};
+  try { cfg = JSON.parse(localStorage.getItem('kidsPointsCfg') || '{}'); } catch (e) {}
+  let adminPin = sessionStorage.getItem('kidsPointsAdminPin') || '';
+
+  let toastTimer;
+  function toast(msg, err = false) {
+    const t = $('toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', err ? 4000 : 2000);
+  }
+
+  async function api(action, params = {}, post = false) {
+    if (!cfg.api) throw new Error('請先到掃描頁的「設定」填好 Apps Script 網址和密碼');
+    const body = Object.assign({ action, pin: cfg.pin, adminPin: adminPin || cfg.pin, device: (cfg.device || '') + '(管理)' }, params);
+    let res;
+    try {
+      if (post) {
+        res = await fetch(cfg.api, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
+      } else {
+        const u = new URL(cfg.api); Object.keys(body).forEach(k => u.searchParams.set(k, body[k]));
+        res = await fetch(u);
+      }
+    } catch (e) { throw new Error('網路連線失敗，請再試一次'); }
+    const j = await res.json().catch(() => { throw new Error('伺服器回應錯誤'); });
+    if (!j.ok && j.error === '需要管理密碼') {
+      const pin = prompt('請輸入管理密碼');
+      if (pin) { adminPin = pin; sessionStorage.setItem('kidsPointsAdminPin', pin); return api(action, params, post); }
+    }
+    if (!j.ok) throw new Error(j.error || '發生錯誤');
+    return j;
+  }
+
+  /* ---------- 名單 ---------- */
+  let kids = [];
+  async function load() {
+    try {
+      const d = await api('data');
+      kids = d.kids;
+      render();
+    } catch (e) { $('summary').textContent = '❌ ' + e.message; }
+  }
+  function render() {
+    const q = $('q').value.trim();
+    const list = q ? kids.filter(k => k.name.includes(q)) : kids;
+    const ul = $('list'); ul.textContent = '';
+    list.forEach(k => {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.className = 'nm'; n.textContent = k.name;
+      const p = document.createElement('span'); p.className = 'pt'; p.textContent = `${k.points} 點`;
+      const c = document.createElement('span'); c.className = 'chev'; c.textContent = '›';
+      li.append(n, p, c);
+      li.onclick = () => openEdit(k);
+      ul.appendChild(li);
+    });
+    if (!list.length) { const li = document.createElement('div'); li.className = 'empty'; li.textContent = q ? '找不到這個名字' : '還沒有任何小孩，按「＋ 新增」'; ul.appendChild(li); }
+    const total = kids.reduce((s, k) => s + k.points, 0);
+    $('summary').textContent = `共 ${kids.length} 位小孩，總點數 ${total} 點` + (q ? `（符合搜尋 ${list.length} 位）` : '') + '。點一下名字可以修改。';
+  }
+  $('q').addEventListener('input', render);
+
+  /* ---------- 編輯視窗 ---------- */
+  let editing = null;   // null = 新增
+  function openEdit(k) {
+    editing = k || null;
+    $('editTitle').textContent = k ? `修改：${k.name}` : '新增小孩';
+    $('fName').value = k ? k.name : '';
+    $('fPoints').value = k ? k.points : '';
+    $('msg').textContent = '';
+    $('rowMore').style.display = k ? '' : 'none';
+    $('edit').classList.add('show');
+    if (!k) setTimeout(() => $('fName').focus(), 50);
+  }
+  function closeEdit() { $('edit').classList.remove('show'); }
+  $('btnAdd').onclick = () => openEdit(null);
+  $('btnClose').onclick = closeEdit;
+  $('edit').addEventListener('click', e => { if (e.target === $('edit')) closeEdit(); });
+
+  [-100, -50, -10, 10, 50, 100].forEach(d => {
+    const b = document.createElement('button'); b.textContent = (d > 0 ? '+' : '') + d;
+    b.onclick = () => { $('fPoints').value = Math.max(0, (Number($('fPoints').value) || 0) + d); };
+    $('adj').appendChild(b);
+  });
+
+  let saving = false;
+  $('btnSave').onclick = async () => {
+    if (saving) return;
+    const name = $('fName').value.trim();
+    const points = Number($('fPoints').value);
+    if (!name) { $('msg').textContent = '請輸入姓名'; return; }
+    if ($('fPoints').value === '' || !Number.isInteger(points) || points < 0) { $('msg').textContent = '點數必須是 0 以上的整數'; return; }
+    const dup = kids.find(k => k.name === name && (!editing || k.id !== editing.id));
+    if (dup && !confirm(`已經有一位「${name}」（${dup.points} 點），確定還要存成同樣的名字嗎？`)) return;
+    saving = true; $('btnSave').textContent = '儲存中…';
+    try {
+      const params = { name, points };
+      if (editing) { params.id = editing.id; params.oldPoints = editing.points; }
+      const r = await api('saveKid', params, true);
+      if (editing) Object.assign(kids.find(k => k.id === r.kid.id) || {}, r.kid);
+      else kids.push(r.kid);
+      closeEdit(); render();
+      toast(editing ? `已更新 ${r.kid.name}：${r.kid.points} 點` : `已新增 ${r.kid.name}：${r.kid.points} 點`);
+    } catch (e) {
+      $('msg').textContent = e.message;
+      if (e.message.includes('重新整理')) load();
+    } finally { saving = false; $('btnSave').textContent = '儲存'; }
+  };
+
+  $('btnDel').onclick = async () => {
+    if (!editing || saving) return;
+    if (!confirm(`確定要刪除「${editing.name}」（${editing.points} 點）嗎？\n刪除後他的 QR Code 就不能用了。`)) return;
+    saving = true;
+    try {
+      await api('deleteKid', { id: editing.id }, true);
+      kids = kids.filter(k => k.id !== editing.id);
+      closeEdit(); render(); toast(`已刪除 ${editing.name}`);
+    } catch (e) { $('msg').textContent = e.message; }
+    finally { saving = false; }
+  };
+
+  $('btnPrint').onclick = () => {
+    if (editing) location.href = 'labels.html?names=' + encodeURIComponent(editing.name);
+  };
+
+  load();
+})();
+</script>
+</body>
+</html>

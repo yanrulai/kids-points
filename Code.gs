@@ -8,6 +8,9 @@
 // ★ 請改成你自己的密碼（掃描手機要輸入同一組密碼才能讀取或扣點）
 const PIN = '1234';
 
+// （選填）管理名單用的密碼：新增、修改、刪除小孩時需要。留空 '' 表示跟上面的 PIN 一樣。
+const ADMIN_PIN = '';
+
 const SHEET_KIDS = '小孩';
 const SHEET_LOG = '紀錄';
 
@@ -62,6 +65,8 @@ function respond_(p) {
       case 'data': out = getData_(); break;
       case 'kid': out = getKid_(p.id); break;
       case 'checkout': out = checkout_(p); break;
+      case 'saveKid': checkAdmin_(p); out = saveKid_(p); break;
+      case 'deleteKid': checkAdmin_(p); out = deleteKid_(p); break;
       default: throw new Error('未知的動作');
     }
     out.ok = true;
@@ -173,6 +178,90 @@ function checkout_(p) {
     };
     if (txId) cache.put('tx_' + txId, JSON.stringify(result), 21600);
     return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- 名單管理（新增 / 修改 / 刪除） ---------- */
+
+function checkAdmin_(p) {
+  const need = String(ADMIN_PIN || PIN);
+  if (String(p.adminPin || p.pin || '') !== need) throw new Error('需要管理密碼');
+}
+
+function cleanName_(v) {
+  const name = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  if (!name) throw new Error('請輸入姓名');
+  if (name.length > 30) throw new Error('姓名太長');
+  return name;
+}
+
+function cleanPoints_(v) {
+  const n = Number(v);
+  if (!(Number.isInteger(n) && n >= 0 && n <= 1000000)) throw new Error('點數必須是 0 以上的整數');
+  return n;
+}
+
+function writeLog_(p, kid, detail, before, after) {
+  const log = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_LOG);
+  if (log) log.appendRow([new Date(), '', String(p.device || '').slice(0, 30), kid.id, kid.name, detail, before - after, before, after]);
+}
+
+/**
+ * 新增（沒有 id）或修改（有 id）小孩。
+ * 修改時要帶 oldPoints：如果這段時間別台手機已經扣過點，會拒絕並請使用者重新整理，避免蓋掉扣點。
+ */
+function saveKid_(p) {
+  const name = cleanName_(p.name);
+  const points = cleanPoints_(p.points);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) throw new Error('系統忙碌中，請再試一次');
+  try {
+    const t = readTable_(SHEET_KIDS);
+    const id = normId_(p.id);
+    let kid;
+    if (!id) {
+      // 新增：編號自動取 K + 最大號碼 + 1。
+      // 也記住曾經發過的最大號碼，刪掉的小孩編號不會再被別人用到（舊 QR Code 不會叫出別人）。
+      const props = PropertiesService.getScriptProperties();
+      let max = Number(props.getProperty('lastKidNo')) || 0;
+      t.rows.forEach(r => { const m = /^K(\d+)$/.exec(r.id); if (m) max = Math.max(max, Number(m[1])); });
+      props.setProperty('lastKidNo', String(max + 1));
+      kid = { id: 'K' + String(max + 1).padStart(3, '0'), name: name, points: points };
+      t.sheet.appendRow([kid.id, name, points, '']);
+      writeLog_(p, kid, '管理：新增', 0, points);
+    } else {
+      const row = t.rows.find(r => r.id === id);
+      if (!row) throw new Error('找不到這位小孩，可能已被刪除，請重新整理');
+      if (p.oldPoints !== undefined && p.oldPoints !== null && Number(p.oldPoints) !== row.points) {
+        throw new Error(row.name + ' 的點數剛剛被其他手機改成 ' + row.points + ' 點，請重新整理後再改');
+      }
+      const changes = [];
+      if (row.name !== name) { t.sheet.getRange(row.row, COL_NAME).setValue(name); changes.push('姓名 ' + row.name + '→' + name); }
+      if (row.points !== points) { t.sheet.getRange(row.row, COL_POINTS).setValue(points); changes.push('點數 ' + row.points + '→' + points); }
+      kid = { id: id, name: name, points: points };
+      if (changes.length) writeLog_(p, kid, '管理：修改 ' + changes.join('；'), row.points, points);
+    }
+    SpreadsheetApp.flush();
+    return { kid: kid };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteKid_(p) {
+  const id = normId_(p.id);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) throw new Error('系統忙碌中，請再試一次');
+  try {
+    const t = readTable_(SHEET_KIDS);
+    const row = t.rows.find(r => r.id === id);
+    if (!row) throw new Error('找不到這位小孩，可能已被刪除');
+    t.sheet.deleteRow(row.row);
+    writeLog_(p, row, '管理：刪除', row.points, 0);
+    SpreadsheetApp.flush();
+    return { deleted: id };
   } finally {
     lock.releaseLock();
   }

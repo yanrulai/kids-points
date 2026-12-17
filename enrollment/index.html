@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#8b6347">
 <title>新生入學物品領用</title>
 <style>
-  :root { --main:#0f766e; --main2:#ccfbf1; --green:#1a7f37; --red:#cf222e; --orange:#bc4c00; --bg:#f4f6fa; --text:#1f2328; --muted:#656d76; --line:#e5e8ec; }
+  :root { --main:#8b6347; --main2:#efe2d3; --green:#1a7f37; --red:#cf222e; --orange:#bc4c00; --bg:#f3e9dd; --text:#1f2328; --muted:#7d6b5d; --line:#e8dccd; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; background:var(--bg); color:var(--text); font-size:16px; }
   header { background:var(--main); color:#fff; padding:10px 14px 0; padding-top:calc(10px + env(safe-area-inset-top)); position:sticky; top:0; z-index:5; }
@@ -15,19 +15,19 @@
   #mode { font-size:12px; background:#fde68a; color:#713f12; padding:3px 8px; border-radius:20px; display:none; }
   header .ic { color:#fff; background:rgba(255,255,255,.18); border:0; padding:6px 10px; border-radius:8px; font-size:15px; }
   nav { display:flex; gap:2px; overflow-x:auto; margin-top:8px; scrollbar-width:none; }
-  nav button { flex:1; min-width:64px; background:none; border:0; color:#d1fae5; font-size:15px; padding:9px 6px 10px; border-bottom:3px solid transparent; white-space:nowrap; }
+  nav button { flex:1; min-width:64px; background:none; border:0; color:#f1e3d3; font-size:15px; padding:9px 6px 10px; border-bottom:3px solid transparent; white-space:nowrap; }
   nav button.on { color:#fff; border-bottom-color:#fff; font-weight:700; }
   main { max-width:960px; margin:0 auto; padding:12px; padding-bottom:calc(40px + env(safe-area-inset-bottom)); }
   section { display:none; } section.on { display:block; }
   h2 { font-size:17px; margin:18px 4px 8px; }
   h2:first-child { margin-top:4px; }
   button { font-family:inherit; cursor:pointer; }
-  .btn { font-size:15px; padding:9px 13px; border-radius:10px; border:0; background:#e7ecf3; color:var(--text); }
+  .btn { font-size:15px; padding:9px 13px; border-radius:10px; border:0; background:#eaddce; color:var(--text); }
   .btn.primary { background:var(--main); color:#fff; }
   .btn.red { background:#fff; color:var(--red); border:1px solid var(--red); }
   .btn.small { font-size:13px; padding:5px 9px; border-radius:7px; }
   .btn:disabled { opacity:.5; }
-  input, select, textarea { font-family:inherit; font-size:16px; padding:9px 10px; border:1px solid #d0d7de; border-radius:10px; background:#fff; color:var(--text); min-width:0; }
+  input, select, textarea { font-family:inherit; font-size:16px; padding:9px 10px; border:1px solid #d9c8b4; border-radius:10px; background:#fff; color:var(--text); min-width:0; }
   .card { background:#fff; border-radius:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); padding:14px; margin-bottom:12px; }
   .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
   .bar input[type=search] { flex:1 1 160px; }
@@ -44,7 +44,7 @@
   .tbl-wrap { overflow-x:auto; background:#fff; border-radius:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
   table { border-collapse:collapse; width:100%; font-size:15px; }
   th, td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
-  th { background:#f6f8fa; font-weight:600; font-size:13px; color:var(--muted); position:sticky; top:0; }
+  th { background:#f8f1e8; font-weight:600; font-size:13px; color:var(--muted); position:sticky; top:0; }
   td.num, th.num { text-align:right; }
   tr:last-child td { border-bottom:0; }
   td.cell { cursor:pointer; }
@@ -52,15 +52,15 @@
   .part { color:var(--orange); font-weight:700; }
   .none { color:var(--red); }
   ul.list { list-style:none; margin:0; padding:0; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.08); }
-  ul.list li { display:flex; align-items:center; gap:10px; padding:11px 14px; border-bottom:1px solid #eef0f3; }
+  ul.list li { display:flex; align-items:center; gap:10px; padding:11px 14px; border-bottom:1px solid #efe4d7; }
   ul.list li:last-child { border-bottom:0; }
-  ul.list li.click { cursor:pointer; } ul.list li.click:active { background:#f4f6fa; }
+  ul.list li.click { cursor:pointer; } ul.list li.click:active { background:#f3e9dd; }
   ul.list li.dis { opacity:.55; }
   .nm { font-size:17px; }
   .meta { font-size:13px; color:var(--muted); }
   .grow { flex:1; min-width:0; }
   .tags { display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-end; }
-  .tag { font-size:12px; padding:2px 7px; border-radius:20px; background:#eef0f3; color:var(--muted); white-space:nowrap; }
+  .tag { font-size:12px; padding:2px 7px; border-radius:20px; background:#efe4d7; color:var(--muted); white-space:nowrap; }
   .tag.ok { background:#dcfce7; color:#166534; }
   ul.list input[type=checkbox] { width:22px; height:22px; flex:none; }
   .empty { padding:20px; text-align:center; color:var(--muted); }
@@ -85,12 +85,12 @@
   #loading.show { display:flex; }
   #grTable th, #grTable td { text-align:center; border:1px solid var(--line); padding:0; }
   #grTable th:first-child, #grTable td:first-child { position:sticky; left:0; z-index:1; background:#fff; text-align:left; padding:8px 10px; min-width:76px; font-size:16px; }
-  #grTable th:first-child { background:#f6f8fa; z-index:2; }
+  #grTable th:first-child { background:#f8f1e8; z-index:2; }
   #grTable th { padding:8px 4px; font-size:14px; color:var(--text); }
-  #grTable td.g { min-width:52px; height:42px; cursor:pointer; font-size:14px; color:#1d4ed8; font-weight:600; line-height:1.25; }
-  #grTable td.g:hover { background:#f0fdfa; }
-  #grTable td.g.empty-cell::after { content:'＋'; color:#d0d7de; font-weight:400; }
-  #grTable td.g.has { background:#eff6ff; }
+  #grTable td.g { min-width:52px; height:42px; cursor:pointer; font-size:14px; color:#7a4a2a; font-weight:600; line-height:1.25; }
+  #grTable td.g:hover { background:#f8efe4; }
+  #grTable td.g.empty-cell::after { content:'＋'; color:#d9c8b4; font-weight:400; }
+  #grTable td.g.has { background:#f2e6d8; }
   .grid-wrap { max-height:calc(100vh - 230px); overflow:auto; }
   #print { display:none; }
   @media print {

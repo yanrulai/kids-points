@@ -11,14 +11,14 @@ const PIN = '1234';
 
 // 工作表名稱與欄位（欄位順序請不要改；可以在最右邊自行加欄位）
 const SHEETS = {
-  stu:  { name: '學生',     head: ['學號', '姓名', '班級', '入學學年', '備註'],
-          keys: ['id', 'name', 'cls', 'year', 'note'] },
+  stu:  { name: '學生',     head: ['學號', '姓名', '入學學年', '備註'],
+          keys: ['id', 'name', 'year', 'note'] },
   item: { name: '品項',     head: ['品項編號', '名稱', '類別', '每人限領一次', '備註'],
           keys: ['id', 'name', 'type', 'once', 'note'] },
   inn:  { name: '入庫紀錄', head: ['紀錄編號', '日期', '品項編號', '品項名稱', '數量', '經手人', '備註', '登記時間'],
           keys: ['id', 'date', 'itemId', 'itemName', 'qty', 'by', 'note', 'ts'] },
-  out:  { name: '領用紀錄', head: ['紀錄編號', '發放日期', '學號', '姓名', '班級', '品項編號', '品項名稱', '數量', '經手人', '備註', '登記時間'],
-          keys: ['id', 'date', 'stuId', 'stuName', 'cls', 'itemId', 'itemName', 'qty', 'by', 'note', 'ts'] },
+  out:  { name: '領用紀錄', head: ['紀錄編號', '發放日期', '學號', '姓名', '品項編號', '品項名稱', '數量', '經手人', '備註', '登記時間'],
+          keys: ['id', 'date', 'stuId', 'stuName', 'itemId', 'itemName', 'qty', 'by', 'note', 'ts'] },
 };
 
 // 英文讀本的等級（依照紙本領用表的欄位順序）。setup 會自動建立成品項。
@@ -30,9 +30,9 @@ const READER_LEVELS = ['7A', '6A', '5A', '4A', '3A', '2A', 'J', 'K', 'L', 'M', '
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   makeSheet_(ss, SHEETS.stu, [
-    ['S0001', '王小明', '一年1班', '115', ''],
-    ['S0002', '陳小美', '一年1班', '115', ''],
-    ['S0003', '林大寶', '一年2班', '115', ''],
+    ['S0001', '王小明', '115', ''],
+    ['S0002', '陳小美', '115', ''],
+    ['S0003', '林大寶', '115', ''],
   ]);
   makeSheet_(ss, SHEETS.item, [['I001', '新生書包', '書包', '是', '']].concat(
     READER_LEVELS.map((lv, i) => ['I' + String(i + 2).padStart(3, '0'), lv, '英文讀本', '是', ''])));
@@ -197,7 +197,6 @@ function stockOf_(itemId, ins, outs) {
 function cleanStudent_(p) {
   return {
     name: text_(p.name, '姓名', 30, true),
-    cls: text_(p.cls, '班級', 20, false),
     year: text_(p.year, '入學學年', 10, false),
     note: text_(p.note, '備註', 100, false),
   };
@@ -236,7 +235,7 @@ function deleteStudent_(p) {
   return { deleted: row.id };
 }
 
-/** 批次匯入：rows = [{id, name, cls, year}]。學號重複的略過。 */
+/** 批次匯入：rows = [{id, name, year}]。學號重複的略過。 */
 function importStudents_(p) {
   const list = Array.isArray(p.rows) ? p.rows : [];
   if (!list.length) throw new Error('沒有要匯入的資料');
@@ -336,7 +335,7 @@ function issue_(p) {
     const s = stuById.get(id);
     if (!s) throw new Error('找不到學號 ' + id + '，請重新整理');
     if (item.once && got.has(id)) { skipped.push(s.name); return; }
-    add.push({ id: newId_('R'), date: date, stuId: s.id, stuName: s.name, cls: s.cls,
+    add.push({ id: newId_('R'), date: date, stuId: s.id, stuName: s.name,
                itemId: item.id, itemName: item.name, qty: qty, by: by, note: note, ts: ts });
   });
   const need = add.length * qty;
@@ -364,7 +363,7 @@ function deleteRecord_(p) {
 
 /**
  * 匯入舊的（紙本）領用紀錄：rows = [{name, item, date, qty}]。
- * 用姓名找學生（找不到就自動新增，班級空白）；品項用名稱對應。
+ * 用姓名找學生（找不到就自動新增）；品項用名稱對應。
  * 同一位學生、同一品項、同一天已經有紀錄的會略過。舊紀錄不檢查庫存，之後請補登入庫。
  */
 function importRecords_(p) {
@@ -392,12 +391,12 @@ function importRecords_(p) {
   prepared.forEach(x => {
     let s = stuT.rows.find(r => r.name === x.name) || newStu.find(r => r.name === x.name);
     if (!s) {
-      s = { id: nextStudentId_(stuT.rows.concat(newStu)), name: x.name, cls: '', year: '', note: '' };
+      s = { id: nextStudentId_(stuT.rows.concat(newStu)), name: x.name, year: '', note: '' };
       newStu.push(s);
     }
     const dup = out.rows.concat(add).some(r => r.stuId === s.id && r.itemId === x.item.id && r.date === x.date);
     if (dup) { skipped.push(x.name + ' ' + x.item.name); return; }
-    add.push({ id: newId_('R'), date: x.date, stuId: s.id, stuName: s.name, cls: s.cls, itemId: x.item.id,
+    add.push({ id: newId_('R'), date: x.date, stuId: s.id, stuName: s.name, itemId: x.item.id,
                itemName: x.item.name, qty: x.qty, by: by, note: x.note || '匯入舊紀錄', ts: ts });
   });
   append_(stuT, newStu);

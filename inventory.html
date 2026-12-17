@@ -3,93 +3,166 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f6feb">
+<meta name="theme-color" content="#f3d9ee">
 <title>教具進銷存報表</title>
 <style>
-  :root { --blue:#1f6feb; --green:#1a7f37; --red:#cf222e; --orange:#bc4c00; --bg:#f4f6fa; --text:#1f2328; --muted:#656d76; --line:#d0d7de; }
-  * { box-sizing:border-box; }
+  :root {
+    --pri:#7d5cba; --pri-dark:#5e4294; --pri-soft:#f1eafb; --pink:#c9578c; --pink-soft:#fdeef5;
+    --green:#3a8f6f; --red:#c93a5a; --bg:#fbf6fb; --text:#3a2d4a; --muted:#7f7391; --line:#e7dcef;
+    --shadow:0 2px 10px rgba(125,92,186,.10);
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { -webkit-text-size-adjust:100%; }
   body { margin:0; font-family:-apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; background:var(--bg); color:var(--text); }
-  header { background:var(--blue); color:#fff; padding:12px 14px 0; padding-top:calc(12px + env(safe-area-inset-top)); position:sticky; top:0; z-index:5; }
-  header h1 { font-size:18px; margin:0 0 8px; }
-  nav { display:flex; gap:2px; overflow-x:auto; }
-  nav button { flex:1; font:inherit; font-size:15px; color:#fff; background:transparent; border:0; padding:9px 8px 11px; border-bottom:3px solid transparent; white-space:nowrap; opacity:.8; cursor:pointer; }
-  nav button.on { border-bottom-color:#fff; opacity:1; font-weight:700; }
-  main { max-width:960px; margin:0 auto; padding:12px; }
+
+  /* 標題列 */
+  header { background:linear-gradient(120deg, #fad6e8 0%, #e6d8f8 100%); color:var(--pri-dark); padding:12px 16px 10px; padding-top:calc(12px + env(safe-area-inset-top)); position:sticky; top:0; z-index:5; box-shadow:0 1px 0 rgba(125,92,186,.12); }
+  header .in { max-width:1000px; margin:0 auto; display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:19px; margin:0; flex:1; letter-spacing:.5px; }
+
+  /* 分頁：手機／平板直向在下方，寬螢幕在上方 */
+  nav { display:flex; }
+  nav button { font:inherit; border:0; background:transparent; color:var(--muted); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  nav button i { font-style:normal; font-size:21px; line-height:1; }
+  nav button span { font-size:12px; }
+  nav button.on { color:var(--pri); font-weight:700; }
+  @media (max-width:899px) {
+    nav { position:fixed; left:0; right:0; bottom:0; z-index:10; background:rgba(255,255,255,.97); border-top:1px solid var(--line); padding:6px 4px calc(6px + env(safe-area-inset-bottom)); box-shadow:0 -2px 12px rgba(125,92,186,.08); }
+    nav button { flex:1; padding:5px 0; border-radius:12px; }
+    nav button.on { background:var(--pri-soft); }
+    main { padding-bottom:calc(90px + env(safe-area-inset-bottom)) !important; }
+  }
+  @media (min-width:900px) {
+    nav { gap:4px; background:rgba(255,255,255,.55); padding:4px; border-radius:14px; }
+    nav button { flex-direction:row; gap:6px; padding:8px 14px; border-radius:10px; color:var(--pri-dark); }
+    nav button span { font-size:15px; }
+    nav button i { font-size:17px; }
+    nav button.on { background:#fff; color:var(--pri); box-shadow:var(--shadow); }
+  }
+
+  main { max-width:1000px; margin:0 auto; padding:14px; }
   section { display:none; }
   section.on { display:block; }
-  .card { background:#fff; border-radius:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); padding:14px; margin-bottom:12px; }
-  .card h2 { font-size:17px; margin:0 0 10px; }
-  label { display:block; font-size:14px; color:var(--muted); margin:10px 0 4px; }
-  input, select, textarea { width:100%; font:inherit; font-size:17px; padding:9px 11px; border:1px solid var(--line); border-radius:10px; background:#fff; }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
-  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 10px; }
-  button { font-family:inherit; cursor:pointer; }
-  .btn { font-size:16px; padding:10px 14px; border-radius:10px; border:0; background:#e7ecf3; color:var(--text); }
-  .btn.primary { background:var(--blue); color:#fff; }
-  .btn.green { background:var(--green); color:#fff; }
-  .btn.red { background:#fff; color:var(--red); border:1px solid var(--red); }
-  .btn.small { font-size:14px; padding:6px 10px; }
-  .seg { display:flex; gap:6px; flex-wrap:wrap; }
-  .seg button { flex:1; font-size:16px; padding:10px 6px; border-radius:10px; border:1px solid var(--line); background:#fff; min-width:70px; }
-  .seg button.on { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .card { background:#fff; border-radius:18px; box-shadow:var(--shadow); padding:16px; margin-bottom:14px; }
+  .card h2 { font-size:18px; margin:0 0 10px; color:var(--pri-dark); }
+  label { display:block; font-size:14px; color:var(--muted); margin:12px 0 5px; }
+  input, select, textarea { width:100%; font:inherit; font-size:17px; padding:11px 12px; border:1.5px solid var(--line); border-radius:12px; background:#fff; color:var(--text); min-height:48px; }
+  input:focus, select:focus { outline:none; border-color:#b9a2e3; box-shadow:0 0 0 3px var(--pri-soft); }
+  input:disabled { background:#f7f3fa; color:var(--muted); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 12px; }
+  @media (max-width:560px) { .grid2.stack { grid-template-columns:1fr; } }
+  @media (min-width:700px) { .rec-wrap { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:14px; align-items:start; } }
+  button { font-family:inherit; cursor:pointer; color:inherit; }
+  .btn { font-size:16px; padding:12px 16px; min-height:48px; border-radius:12px; border:0; background:var(--pri-soft); color:var(--pri-dark); font-weight:600; }
+  .btn.primary, .btn.green { background:var(--pri); color:#fff; }
+  .btn.pink { background:var(--pink); color:#fff; }
+  .btn.red { background:#fff; color:var(--red); border:1.5px solid #ecc0cc; }
+  .btn.small { font-size:15px; padding:8px 12px; min-height:42px; }
+  .btn:active { filter:brightness(.95); transform:scale(.98); }
+  .seg { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
+  @media (max-width:380px) { .seg { grid-template-columns:1fr 1fr; } }
+  @media (max-width:460px) { .seg button { font-size:14px; white-space:nowrap; letter-spacing:-.5px; } }
+  .seg button { font-size:15px; padding:11px 4px; min-height:46px; border-radius:12px; border:1.5px solid var(--line); background:#fff; color:var(--text); }
+  .seg button.on { background:var(--pri); color:#fff; border-color:var(--pri); font-weight:700; }
   .seg button.on.t-in { background:var(--green); border-color:var(--green); }
-  .seg button.on.t-use { background:var(--orange); border-color:var(--orange); }
+  .seg button.on.t-use { background:var(--pink); border-color:var(--pink); }
+  .seg button.on.t-open { background:#9a86b8; border-color:#9a86b8; }
   .qty { display:flex; gap:6px; }
-  .qty button { width:48px; font-size:22px; border-radius:10px; border:1px solid var(--line); background:#f6f8fa; }
-  .qty input { text-align:center; }
-  .total { font-size:22px; font-weight:700; margin:12px 0 4px; }
-  .hint { font-size:13px; color:var(--muted); margin-top:4px; }
+  .qty button { width:52px; flex:none; font-size:24px; border-radius:12px; border:1.5px solid var(--line); background:var(--pri-soft); color:var(--pri-dark); }
+  .qty input { text-align:center; font-size:20px; font-weight:700; }
+  .total { font-size:24px; font-weight:800; margin:14px 0 4px; color:var(--pri-dark); }
+  .hint { font-size:13.5px; color:var(--muted); margin-top:5px; line-height:1.5; }
   .row { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
-  .row .btn { flex:1; }
-  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
-  .bar select, .bar input { width:auto; }
+  .row .btn { flex:1; min-width:140px; }
+  #rSave { font-size:18px; min-height:54px; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  .bar select, .bar input[type=month] { width:auto; }
   .bar .sp { flex:1; }
+  .monthNav { display:flex; gap:6px; align-items:center; }
+  .monthNav input { min-width:0; }
+  @media (max-width:640px) {
+    .bar.report { flex-direction:column; align-items:stretch; }
+    .bar.report .monthNav input { flex:1; }
+    .bar.report .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .bar.report .acts .chk { grid-column:1 / -1; }
+  }
+  .acts { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .chk { margin:0; display:flex; gap:8px; align-items:center; color:var(--text); font-size:15px; }
+  .chk input { width:20px; height:20px; min-height:0; accent-color:var(--pri); }
+
   table { border-collapse:collapse; width:100%; font-size:15px; }
-  th, td { border:1px solid var(--line); padding:6px 7px; text-align:right; vertical-align:middle; }
-  th { background:#eef1f5; font-weight:600; text-align:center; white-space:nowrap; }
+  th, td { border:1px solid var(--line); padding:8px; text-align:right; vertical-align:middle; }
+  th { background:var(--pri-soft); color:var(--pri-dark); font-weight:600; text-align:center; white-space:nowrap; }
   td.l { text-align:left; }
   td.c { text-align:center; }
   td .sub { display:block; font-size:12px; color:var(--muted); }
-  tr.grp td { background:#f6f8fa; font-weight:700; text-align:left; }
-  tfoot td { font-weight:700; background:#fffbe6; }
-  .scroll { overflow-x:auto; }
+  tr.grp td { background:var(--pink-soft); font-weight:700; text-align:left; color:var(--pink); }
+  tfoot td { font-weight:700; background:#fff6e9; }
+  .scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
   .neg { color:var(--red); font-weight:700; }
-  .zero { color:#aab; }
+  .zero { color:#bdb2c9; }
+
+  /* 手機用卡片（庫存、月報表），寬螢幕顯示表格 */
+  .wide-only { display:block; }
+  .narrow-only { display:none; }
+  @media (max-width:759px) { .wide-only { display:none; } .narrow-only { display:block; } }
+  .grpTitle { font-size:14px; font-weight:700; color:var(--pink); margin:14px 4px 6px; }
+  .icard { background:#fff; border-radius:16px; box-shadow:var(--shadow); padding:12px 14px; margin-bottom:10px; }
+  .icard .top { display:flex; align-items:baseline; gap:8px; }
+  .icard .nm { font-size:17px; font-weight:700; flex:1; }
+  .icard .big { font-size:20px; font-weight:800; color:var(--pri); white-space:nowrap; }
+  .icard .lots { font-size:13.5px; color:var(--muted); margin-top:3px; }
+  .icard .cells { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:10px; }
+  .icard .cell { background:var(--bg); border-radius:10px; padding:6px 8px; min-width:0; }
+  .icard .cell small { display:block; font-size:12px; color:var(--muted); }
+  .icard .cell b { display:block; font-size:15px; }
+  .icard .cell em { display:block; font-style:normal; font-size:12.5px; color:var(--muted); word-break:break-all; }
+  .icard .cell.in { background:#eef7f2; } .icard .cell.out { background:var(--pink-soft); }
+  .icard .note { font-size:12.5px; color:var(--muted); margin-top:6px; }
+  @media (max-width:380px) { .icard .cells { grid-template-columns:1fr 1fr; } }
+
   ul.list { list-style:none; margin:0; padding:0; }
-  ul.list li { display:flex; gap:10px; align-items:center; padding:10px 4px; border-bottom:1px solid #eef0f3; cursor:pointer; }
+  ul.list li { display:flex; gap:10px; align-items:center; padding:12px 6px; min-height:60px; border-bottom:1px solid #f1eaf5; cursor:pointer; border-radius:10px; }
   ul.list li:last-child { border-bottom:0; }
-  ul.list li:active { background:#f4f6fa; }
-  .tag { font-size:13px; padding:2px 8px; border-radius:20px; color:#fff; white-space:nowrap; }
-  .tag.in { background:var(--green); } .tag.sale { background:var(--blue); } .tag.use { background:var(--orange); } .tag.open { background:#6e7781; }
+  ul.list li:active { background:var(--pri-soft); }
+  .tag { font-size:13px; padding:3px 9px; border-radius:20px; color:#fff; white-space:nowrap; font-weight:600; }
+  .tag.in { background:var(--green); } .tag.sale { background:var(--pri); } .tag.use { background:var(--pink); } .tag.open { background:#9a86b8; }
   ul.list .mid { flex:1; min-width:0; }
   ul.list .nm { font-size:16px; }
   ul.list .meta { font-size:13px; color:var(--muted); }
   ul.list .amt { text-align:right; font-size:15px; white-space:nowrap; }
-  .empty { padding:20px; text-align:center; color:var(--muted); }
-  .kpi { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-bottom:12px; }
-  .kpi div { background:#fff; border-radius:12px; padding:10px 12px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
-  .kpi b { display:block; font-size:22px; }
+  .empty { padding:24px; text-align:center; color:var(--muted); }
+  .kpi { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px; }
+  @media (max-width:520px) { .kpi { grid-template-columns:1fr 1fr; } }
+  .kpi div { background:#fff; border-radius:16px; padding:12px 14px; box-shadow:var(--shadow); border-top:4px solid #e6d8f8; }
+  .kpi div:nth-child(2n) { border-top-color:#fad6e8; }
+  .kpi b { display:block; font-size:22px; color:var(--pri-dark); }
   .kpi span { font-size:13px; color:var(--muted); }
-  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:flex-end; justify-content:center; z-index:20; }
+  .steps { margin:8px 0 0; padding-left:22px; line-height:1.8; font-size:15px; }
+
+  .overlay { position:fixed; inset:0; background:rgba(58,45,74,.4); display:none; align-items:flex-end; justify-content:center; z-index:20; }
   .overlay.show { display:flex; }
   @media (min-width:600px) { .overlay { align-items:center; } }
-  .dialog { background:#fff; width:100%; max-width:480px; max-height:92vh; overflow:auto; border-radius:18px 18px 0 0; padding:18px; padding-bottom:calc(18px + env(safe-area-inset-bottom)); }
-  @media (min-width:600px) { .dialog { border-radius:18px; } }
-  .dialog h2 { margin:0 0 6px; font-size:20px; }
-  #toast { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#333; color:#fff; padding:10px 16px; border-radius:10px; font-size:16px; display:none; z-index:30; max-width:92vw; text-align:center; }
+  .dialog { background:#fff; width:100%; max-width:520px; max-height:92vh; overflow:auto; border-radius:22px 22px 0 0; padding:20px; padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+  @media (min-width:600px) { .dialog { border-radius:22px; } }
+  .dialog h2 { margin:0 0 6px; font-size:20px; color:var(--pri-dark); }
+  #toast { position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--pri-dark); color:#fff; padding:11px 18px; border-radius:14px; font-size:16px; display:none; z-index:30; max-width:92vw; text-align:center; }
+  @media (min-width:900px) { #toast { bottom:30px; } }
   #toast.err { background:var(--red); }
   #printArea { display:none; }
 
   @media print {
     @page { size:A4 portrait; margin:12mm; }
-    body { background:#fff; }
-    header, main, .overlay, #toast { display:none !important; }
+    body { background:#fff; color:#000; }
+    header, main, nav, .overlay, #toast { display:none !important; }
     #printArea { display:block; }
     #printArea h1 { text-align:center; font-size:18pt; margin:0 0 4mm; }
     #printArea .ym { text-align:center; font-size:13pt; margin-bottom:4mm; }
     #printArea table { font-size:10pt; }
-    #printArea th, #printArea td { border:1px solid #000; padding:2mm 1.5mm; }
+    #printArea th, #printArea td { border:1px solid #000; padding:2mm 1.5mm; color:#000; }
     #printArea th { background:#ddd !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    #printArea tr.grp td { background:#f2f2f2 !important; }
     #printArea tfoot td { background:#fff !important; }
     #printArea .sign { display:flex; justify-content:space-around; margin-top:10mm; font-size:12pt; }
   }
@@ -97,28 +170,30 @@
 </head>
 <body>
 <header>
-  <h1>📦 教具進銷存報表</h1>
-  <nav id="nav">
-    <button data-tab="rec" class="on">記帳</button>
-    <button data-tab="stock">庫存</button>
-    <button data-tab="report">月報表</button>
-    <button data-tab="items">品項</button>
-    <button data-tab="more">備份／設定</button>
-  </nav>
+  <div class="in">
+    <h1>🌸 教具進銷存報表</h1>
+    <nav id="nav">
+      <button data-tab="rec" class="on"><i>✏️</i><span>記帳</span></button>
+      <button data-tab="stock"><i>📦</i><span>庫存</span></button>
+      <button data-tab="report"><i>📊</i><span>月報表</span></button>
+      <button data-tab="items"><i>🏷️</i><span>品項</span></button>
+      <button data-tab="more"><i>📲</i><span>備份分享</span></button>
+    </nav>
+  </div>
 </header>
 
 <main>
   <!-- 記帳 -->
-  <section id="tab-rec" class="on">
+  <section id="tab-rec" class="on"><div class="rec-wrap">
     <div class="card">
       <h2>新增一筆</h2>
       <div class="seg" id="recType">
         <button data-t="sale" class="on">銷售</button>
         <button data-t="in" class="t-in">進貨</button>
         <button data-t="use" class="t-use">贈送／自用</button>
-        <button data-t="open">期初存貨</button>
+        <button data-t="open" class="t-open">期初存貨</button>
       </div>
-      <div class="grid2">
+      <div class="grid2 stack">
         <div><label>日期</label><input id="rDate" type="date"></div>
         <div><label>品項</label><select id="rItem"></select></div>
       </div>
@@ -131,7 +206,7 @@
         </div>
         <div><label id="rPriceLbl">單價</label><input id="rPrice" type="number" inputmode="decimal" min="0" step="any"></div>
       </div>
-      <div class="grid2">
+      <div class="grid2 stack">
         <div><label id="rDiscLbl">折扣（整筆扣多少元）</label><input id="rDisc" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
         <div><label id="rNoteLbl">備註（學生／廠商）</label><input id="rNote" autocomplete="off" placeholder="例如：莞甯、金辰"></div>
       </div>
@@ -144,33 +219,39 @@
       <div class="bar"><h2 style="margin:0">本月紀錄</h2><span class="sp"></span><input id="recMonth" type="month"></div>
       <ul class="list" id="recList"></ul>
     </div>
-  </section>
+  </div></section>
 
   <!-- 庫存 -->
   <section id="tab-stock">
     <div class="kpi" id="stockKpi"></div>
-    <div class="card scroll">
+    <div class="narrow-only" id="stockCards"></div>
+    <div class="card scroll wide-only">
       <table>
         <thead><tr><th>品名</th><th>庫存</th><th>成本明細（先進先出）</th><th>庫存金額</th><th>售價</th></tr></thead>
         <tbody id="stockBody"></tbody>
       </table>
-      <div class="hint">賣出時會先扣最早進貨（成本最舊）的那一批，例如 6B 有「4 支 @140、8 支 @150」，賣 1 支成本算 140。</div>
-    </div>
+      </div>
+    <div class="hint" style="margin:0 6px 14px">賣出時會先扣最早進貨（成本最舊）的那一批，例如 6B 有「4 支 @140、8 支 @150」，賣 1 支成本算 140。</div>
   </section>
 
   <!-- 月報表 -->
   <section id="tab-report">
-    <div class="bar">
-      <button class="btn small" id="repPrev">◀</button>
-      <input id="repMonth" type="month">
-      <button class="btn small" id="repNext">▶</button>
+    <div class="bar report">
+      <div class="monthNav">
+        <button class="btn small" id="repPrev">◀</button>
+        <input id="repMonth" type="month">
+        <button class="btn small" id="repNext">▶</button>
+      </div>
       <span class="sp"></span>
-      <label style="margin:0;display:flex;gap:6px;align-items:center;color:var(--text)"><input type="checkbox" id="repAll" style="width:auto"> 顯示沒有異動的品項</label>
-      <button class="btn small" id="repCsv">⬇ 匯出 Excel(CSV)</button>
-      <button class="btn small primary" id="repPrint">🖨 列印</button>
+      <div class="acts">
+        <label class="chk"><input type="checkbox" id="repAll"> 顯示沒有異動的品項</label>
+        <button class="btn small" id="repCsv">⬇ 匯出 Excel</button>
+        <button class="btn small primary" id="repPrint">🖨 列印</button>
+      </div>
     </div>
     <div class="kpi" id="repKpi"></div>
-    <div class="card scroll" id="repTable"></div>
+    <div class="narrow-only" id="repCards"></div>
+    <div class="card scroll wide-only" id="repTable"></div>
   </section>
 
   <!-- 品項 -->
@@ -189,14 +270,26 @@
       <div class="hint">列印月報表時顯示在最上方。</div>
     </div>
     <div class="card">
-      <h2>備份與還原</h2>
-      <p class="hint" style="font-size:15px">資料存在<b>這台裝置的瀏覽器</b>裡。清除瀏覽器資料或換手機會不見，請定期按「下載備份」存到雲端硬碟或 LINE 記事本。</p>
+      <h2>備份與分享到其他裝置</h2>
+      <p class="hint" style="font-size:15px">資料存在<b>這台裝置的瀏覽器</b>裡，其他裝置看不到。要把資料搬到手機，或定期備份，請用下面的按鈕。</p>
       <div class="row">
-        <button class="btn primary" id="bkDown">⬇ 下載備份</button>
-        <button class="btn" id="bkUp">⬆ 從備份還原</button>
-        <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
+        <button class="btn pink" id="bkShare">📤 分享備份檔</button>
+        <button class="btn primary" id="bkDown">⬇ 下載備份檔</button>
+        <button class="btn" id="bkUp">⬆ 從備份檔還原</button>
+        <input type="file" id="bkFile" style="display:none">
       </div>
       <div class="hint" id="bkInfo"></div>
+    </div>
+    <div class="card">
+      <h2>📲 電腦的資料怎麼放到手機？</h2>
+      <ol class="steps">
+        <li>在<b>電腦</b>這頁按「⬇ 下載備份檔」，會存下一個 <code>.json</code> 檔。</li>
+        <li>把檔案傳到手機：用 <b>LINE</b> 傳給自己（Keep 筆記或自己的聊天室），或放到 <b>Google 雲端硬碟</b>、用 Email 寄給自己。</li>
+        <li>手機打開這個網頁 → 下方「備份分享」→「⬆ 從備份檔還原」→ 選剛剛的檔案。<br>
+          <span class="hint">iPhone：在 LINE 點檔案 → 右上分享 →「儲存到檔案」，還原時從「檔案」裡選。</span></li>
+      </ol>
+      <p class="hint" style="font-size:14.5px">⚠️ 還原會<b>取代</b>手機上原本的資料。搬過去之後兩邊<b>不會自動同步</b>，建議固定用一台記帳；要換另一台記帳時，先在原本那台備份、再到另一台還原。<br>
+      手機傳回電腦也一樣：手機按「📤 分享備份檔」直接傳到 LINE，電腦再還原。</p>
     </div>
     <div class="card">
       <h2>範例資料</h2>
@@ -218,7 +311,7 @@
       <button data-t="sale">銷售</button>
       <button data-t="in" class="t-in">進貨</button>
       <button data-t="use" class="t-use">贈送／自用</button>
-      <button data-t="open">期初存貨</button>
+      <button data-t="open" class="t-open">期初存貨</button>
     </div>
     <div class="grid2">
       <div><label>日期</label><input id="tDate" type="date"></div>
@@ -518,9 +611,21 @@
         <td class="${q < 0 ? 'neg' : q === 0 ? 'zero' : ''}">${esc(qtyText(it, q))}</td>
         <td class="l">${esc(lotText(L).join('、'))}</td><td>${q ? '$' + fmt(v) : ''}</td><td>$${fmt(+it.price || 0)}</td></tr>`;
     }
+    $('stockCards').innerHTML = stockCards(items, lots);
     $('stockBody').innerHTML = h || '<tr><td colspan="5" class="c">還沒有品項</td></tr>';
     $('stockKpi').innerHTML = `<div><span>庫存總金額（成本）</span><b>$${fmt(totalVal)}</b></div>
       <div><span>品項數</span><b>${items.length}</b></div><div><span>沒有庫存的品項</span><b>${zero}</b></div>`;
+  }
+  function stockCards(items, lots) {
+    let h = '', lastG = null;
+    for (const it of items) {
+      const L = lots[it.id] || []; const q = lotQty(L); const v = lotVal(L);
+      if ((it.group || '') !== lastG) { lastG = it.group || ''; if (lastG) h += `<div class="grpTitle">${esc(lastG)}</div>`; }
+      h += `<div class="icard"><div class="top"><span class="nm">${esc(it.name)}</span>
+        <span class="big ${q < 0 ? 'neg' : q === 0 ? 'zero' : ''}">${esc(qtyText(it, q))}</span></div>
+        <div class="lots">${L.length ? '成本 ' + esc(lotText(L).join('、')) + '・庫存金額 $' + fmt(v) : '沒有庫存'}・售價 $${fmt(+it.price || 0)}</div></div>`;
+    }
+    return h || '<div class="card empty">還沒有品項</div>';
   }
   function sortItems(arr) {
     // 同分類排在一起（位置以該分類第一個品項為準），沒有分類的照原順序
@@ -593,6 +698,25 @@
       <tr><td class="l">毛利</td><td colspan="9" style="text-align:left">售價 ${fmt(rep.sale)} − 成本 ${fmt(rep.cost)} ＝ <b>${fmt(rep.sale - rep.cost)}</b></td></tr></tfoot></table>`;
     return h;
   }
+  function reportCards(rep) {
+    let h = '', lastG = null;
+    const cell = (cls, title, main, sub) => `<div class="cell ${cls}"><small>${title}</small><b>${main || '－'}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
+    for (const r of rep.rows) {
+      const it = r.it, g = it.group || '';
+      if (g !== lastG) { lastG = g; if (g) h += `<div class="grpTitle">${esc(g)}</div>`; }
+      const oq = lotQty(r.openL), cq = lotQty(r.closeL);
+      const notes = [r.inNote && '進貨：' + r.inNote, r.outNote && '銷售：' + r.outNote].filter(Boolean).join('；');
+      h += `<div class="icard"><div class="top"><span class="nm">${esc(it.name)}</span>
+        ${r.sale > 0 ? `<span class="hint" style="margin:0">毛利 $${fmt(r.sale - r.cost)}</span>` : ''}</div>
+        <div class="cells">
+          ${cell('', '期初', oq ? esc(qtyText(it, oq)) : '', esc(lotText(r.openL).join(' ')))}
+          ${cell('in', '進貨', r.inQty ? esc(qtyText(it, r.inQty)) : '', r.inQty ? '$' + fmt(r.inAmt) : '')}
+          ${cell('out', '銷售', r.outQty ? esc(qtyText(it, r.outQty)) : '', r.outQty ? `售 $${fmt(r.sale)}<br>本 $${fmt(r.cost)}` : '')}
+          ${cell('', '期末', `<span class="${cq < 0 ? 'neg' : ''}">${esc(qtyText(it, cq))}</span>`, cq ? '$' + fmt(lotVal(r.closeL)) : '')}
+        </div>${notes ? `<div class="note">${esc(notes)}</div>` : ''}</div>`;
+    }
+    return h || '<div class="card empty">這個月沒有資料</div>';
+  }
   function renderReport() {
     const ym = $('repMonth').value || todayStr().slice(0, 7);
     const rep = buildReport(ym);
@@ -601,6 +725,7 @@
       <div><span>銷售成本</span><b>$${fmt(rep.cost)}</b></div>
       <div><span>毛利</span><b style="color:${rep.sale - rep.cost < 0 ? 'var(--red)' : 'var(--green)'}">$${fmt(rep.sale - rep.cost)}</b></div>`;
     $('repTable').innerHTML = reportTable(rep);
+    $('repCards').innerHTML = reportCards(rep);
     return rep;
   }
   $('repPrint').onclick = () => {
@@ -676,6 +801,21 @@
     db.settings.lastBackup = new Date().toISOString(); save();
     download(`教具進銷存報表備份_${todayStr()}.json`, JSON.stringify(db, null, 1), 'application/json');
     renderMore();
+  };
+  $('bkShare').onclick = async () => {
+    const name = `教具進銷存報表備份_${todayStr()}.json`;
+    const text = JSON.stringify(db, null, 1);
+    try {
+      const file = new File([text], name, { type:'application/json' });
+      if (navigator.canShare && navigator.canShare({ files:[file] })) {
+        await navigator.share({ files:[file], title:name });
+        db.settings.lastBackup = new Date().toISOString(); save(); renderMore();
+        return;
+      }
+    } catch (e) { if (e.name === 'AbortError') return; }
+    toast('這個瀏覽器不能直接分享，改為下載檔案，請再用 LINE 或雲端硬碟傳送');
+    db.settings.lastBackup = new Date().toISOString(); save();
+    download(name, text, 'application/json'); renderMore();
   };
   $('bkUp').onclick = () => $('bkFile').click();
   $('bkFile').onchange = async () => {

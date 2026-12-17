@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f6feb">
-<title>教具進銷存</title>
+<title>教具進銷存報表</title>
 <style>
   :root { --blue:#1f6feb; --green:#1a7f37; --red:#cf222e; --orange:#bc4c00; --bg:#f4f6fa; --text:#1f2328; --muted:#656d76; --line:#d0d7de; }
   * { box-sizing:border-box; }
@@ -97,7 +97,7 @@
 </head>
 <body>
 <header>
-  <h1>📦 教具進銷存</h1>
+  <h1>📦 教具進銷存報表</h1>
   <nav id="nav">
     <button data-tab="rec" class="on">記帳</button>
     <button data-tab="stock">庫存</button>
@@ -674,7 +674,7 @@
   $('setTitle').addEventListener('change', () => { db.settings.title = $('setTitle').value.trim(); save(); toast('已儲存標題'); });
   $('bkDown').onclick = () => {
     db.settings.lastBackup = new Date().toISOString(); save();
-    download(`教具進銷存備份_${todayStr()}.json`, JSON.stringify(db, null, 1), 'application/json');
+    download(`教具進銷存報表備份_${todayStr()}.json`, JSON.stringify(db, null, 1), 'application/json');
     renderMore();
   };
   $('bkUp').onclick = () => $('bkFile').click();

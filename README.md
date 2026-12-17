@@ -16,7 +16,7 @@
 | `index.html` | 掃描結帳頁（手機用） |
 | `admin.html` | 名單管理：在網頁上新增、修改、刪除小孩 |
 | `labels.html` | 列印小孩 QR Code、點數 QR Code，以及產生「手機設定 QR」 |
-| `inventory.html` | 教具進銷存（獨立使用，不需要試算表）：記帳、庫存、月報表 |
+| `inventory.html` | 教具進銷存報表（獨立使用，不需要試算表）：記帳、庫存、月報表 |
 
 ---
 
@@ -120,7 +120,7 @@
 
 ---
 
-## 📦 教具進銷存（`inventory.html`）
+## 📦 教具進銷存報表（`inventory.html`）
 
 和點數系統無關，可以單獨使用。打開 `https://你的帳號.github.io/kids-points/inventory.html` 即可（電腦或手機都行），不用設定試算表。
 

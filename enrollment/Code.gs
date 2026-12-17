@@ -21,6 +21,9 @@ const SHEETS = {
           keys: ['id', 'date', 'stuId', 'stuName', 'cls', 'itemId', 'itemName', 'qty', 'by', 'note', 'ts'] },
 };
 
+// 英文讀本的等級（依照紙本領用表的欄位順序）。setup 會自動建立成品項。
+const READER_LEVELS = ['7A', '6A', '5A', '4A', '3A', '2A', 'J', 'K', 'L', 'M', 'N', 'O'];
+
 /* ---------- 第一次使用：建立工作表與範例資料 ---------- */
 
 /** 在 Apps Script 編輯器選擇 setup 然後按「執行」，只需執行一次。 */
@@ -31,10 +34,8 @@ function setup() {
     ['S0002', '陳小美', '一年1班', '115', ''],
     ['S0003', '林大寶', '一年2班', '115', ''],
   ]);
-  makeSheet_(ss, SHEETS.item, [
-    ['I001', '新生書包', '書包', '是', ''],
-    ['I002', 'English Reader 1', '英文讀本', '是', ''],
-  ]);
+  makeSheet_(ss, SHEETS.item, [['I001', '新生書包', '書包', '是', '']].concat(
+    READER_LEVELS.map((lv, i) => ['I' + String(i + 2).padStart(3, '0'), lv, '英文讀本', '是', ''])));
   makeSheet_(ss, SHEETS.inn, []);
   makeSheet_(ss, SHEETS.out, []);
 }
@@ -83,7 +84,7 @@ function mutate_(p) {
   const handlers = {
     saveStudent: saveStudent_, deleteStudent: deleteStudent_, importStudents: importStudents_,
     saveItem: saveItem_, deleteItem: deleteItem_,
-    stockIn: stockIn_, issue: issue_, deleteRecord: deleteRecord_,
+    stockIn: stockIn_, issue: issue_, deleteRecord: deleteRecord_, importRecords: importRecords_,
   };
   const fn = handlers[p.action];
   if (!fn) throw new Error('未知的動作');
@@ -359,4 +360,47 @@ function deleteRecord_(p) {
   }
   t.sheet.deleteRow(row._row);
   return { deleted: row.id };
+}
+
+/**
+ * 匯入舊的（紙本）領用紀錄：rows = [{name, item, date, qty}]。
+ * 用姓名找學生（找不到就自動新增，班級空白）；品項用名稱對應。
+ * 同一位學生、同一品項、同一天已經有紀錄的會略過。舊紀錄不檢查庫存，之後請補登入庫。
+ */
+function importRecords_(p) {
+  const list = Array.isArray(p.rows) ? p.rows : [];
+  if (!list.length) throw new Error('沒有要匯入的資料');
+  if (list.length > 5000) throw new Error('一次最多匯入 5000 筆');
+  const items = table_('item').rows;
+  const stuT = table_('stu');
+  const out = table_('out');
+  const by = text_(p.by, '經手人', 30, false);
+  const ts = now_();
+
+  // 先檢查全部，有錯就整批不匯入
+  const prepared = list.map((x, i) => {
+    const name = text_(x.name, '姓名', 30, true);
+    const itemName = text_(x.item, '品項', 50, true);
+    const item = items.find(r => r.name.toUpperCase() === itemName.toUpperCase());
+    if (!item) throw new Error('第 ' + (i + 1) + ' 筆：找不到品項「' + itemName + '」');
+    const same = stuT.rows.filter(r => r.name === name);
+    if (same.length > 1) throw new Error('第 ' + (i + 1) + ' 筆：有 ' + same.length + ' 位叫「' + name + '」，請改用發放頁手動登記');
+    return { name: name, item: item, date: date_(x.date), qty: qty_(x.qty || 1, false), note: text_(x.note, '備註', 100, false) };
+  });
+
+  const newStu = [], add = [], skipped = [];
+  prepared.forEach(x => {
+    let s = stuT.rows.find(r => r.name === x.name) || newStu.find(r => r.name === x.name);
+    if (!s) {
+      s = { id: nextStudentId_(stuT.rows.concat(newStu)), name: x.name, cls: '', year: '', note: '' };
+      newStu.push(s);
+    }
+    const dup = out.rows.concat(add).some(r => r.stuId === s.id && r.itemId === x.item.id && r.date === x.date);
+    if (dup) { skipped.push(x.name + ' ' + x.item.name); return; }
+    add.push({ id: newId_('R'), date: x.date, stuId: s.id, stuName: s.name, cls: s.cls, itemId: x.item.id,
+               itemName: x.item.name, qty: x.qty, by: by, note: x.note || '匯入舊紀錄', ts: ts });
+  });
+  append_(stuT, newStu);
+  append_(out, add);
+  return { added: add.length, newStudents: newStu.map(s => s.name), skipped: skipped };
 }

@@ -8,7 +8,7 @@
    掃描、購物車                 檢查密碼、扣點（排隊處理）           小孩 / 紀錄
 ```
 
-> 📦 同一個網站裡還有另一套「**新生入學物品領用系統**」（書包、英文讀本的庫存與發放紀錄），請看 [`enrollment/README.md`](enrollment/README.md)。
+> 📦 同一個網站裡還有另一套「**書包及讀本管理系統**」（書包、英文讀本的庫存與發放紀錄），請看 [`enrollment/README.md`](enrollment/README.md)。
 
 ## 檔案
 

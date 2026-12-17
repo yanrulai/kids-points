@@ -139,6 +139,14 @@
   .kpi div:nth-child(2n) { border-top-color:#ecd3cf; }
   .kpi b { display:block; font-size:22px; color:var(--pri-dark); }
   .kpi span { font-size:13px; color:var(--muted); }
+  .pill { font:inherit; font-size:13px; font-weight:600; border:0; border-radius:20px; padding:6px 11px; background:rgba(255,255,255,.7); color:var(--pri-dark); white-space:nowrap; cursor:pointer; }
+  .pill.ok { color:var(--green); } .pill.err { background:#fff; color:var(--red); } .pill.local { color:var(--muted); }
+  @media (min-width:900px) { header .in { flex-wrap:nowrap; } header h1 { flex:none; } #syncPill { order:3; } nav { margin-left:auto; } }
+  .banner { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:#fff; border:1.5px dashed var(--line); border-radius:16px; padding:10px 14px; margin-bottom:14px; font-size:14.5px; color:var(--muted); }
+  .banner span { flex:1; min-width:200px; }
+  .qr { background:#fff; padding:8px; width:min(260px, 80vw); margin:14px auto 4px; border-radius:12px; border:1.5px solid var(--line); }
+  .qr svg { display:block; width:100%; height:auto; }
+  button:disabled { opacity:.55; }
   .steps { margin:8px 0 0; padding-left:22px; line-height:1.8; font-size:15px; }
 
   .overlay { position:fixed; inset:0; background:rgba(74,59,61,.4); display:none; align-items:flex-end; justify-content:center; z-index:20; }
@@ -172,6 +180,7 @@
 <header>
   <div class="in">
     <h1>🌹 教具進銷存報表</h1>
+    <button class="pill" id="syncPill" type="button"></button>
     <nav id="nav">
       <button data-tab="rec" class="on"><i>✏️</i><span>記帳</span></button>
       <button data-tab="stock"><i>📦</i><span>庫存</span></button>
@@ -183,6 +192,10 @@
 </header>
 
 <main>
+  <div class="banner" id="localBanner" style="display:none">
+    <span>📱 目前是<b>本機模式</b>：資料只存在這台裝置。連接 Google 試算表就能和手機、電腦同步。</span>
+    <button class="btn small primary" id="bannerGo" type="button">設定同步</button>
+  </div>
   <!-- 記帳 -->
   <section id="tab-rec" class="on"><div class="rec-wrap">
     <div class="card">
@@ -212,7 +225,7 @@
       </div>
       <div class="total" id="rTotal"></div>
       <div class="hint" id="rCostHint"></div>
-      <div class="row"><button class="btn green" id="rSave">儲存</button></div>
+      <div class="row"><button class="btn green" id="rSave" data-save>儲存</button></div>
     </div>
 
     <div class="card">
@@ -265,13 +278,35 @@
   <!-- 備份／設定 -->
   <section id="tab-more">
     <div class="card">
+      <h2>☁️ Google 試算表同步</h2>
+      <div id="cloudOff">
+        <p class="hint" style="font-size:15px">連上之後，資料存在你自己的 Google 試算表，<b>電腦、手機、平板會自動同步</b>，換裝置也不會不見。建立試算表的步驟請看 <a href="https://github.com/yanrulai/kids-points/blob/main/inventory/README.md" target="_blank" rel="noopener">設定說明</a>。</p>
+        <label>Apps Script 網址（…/exec）</label>
+        <input id="cApi" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/……/exec">
+        <label>密碼</label>
+        <input id="cPin" type="password" autocomplete="off" placeholder="Code.gs 裡設定的 PIN">
+        <div class="hint" id="cLocalInfo"></div>
+        <div class="row"><button class="btn primary" id="cConnect" type="button">連線並同步</button></div>
+      </div>
+      <div id="cloudOn" style="display:none">
+        <p id="cState" style="margin:0 0 4px"></p>
+        <div class="row">
+          <button class="btn primary" id="cRefresh" type="button">🔄 立即同步</button>
+          <button class="btn pink" id="cQr" type="button">📱 手機設定 QR</button>
+          <button class="btn" id="cCopy" type="button">🔗 複製設定連結</button>
+        </div>
+        <div id="qrBox"></div>
+        <div class="row"><button class="btn red" id="cDisconnect" type="button">中斷連線（改回本機模式）</button></div>
+      </div>
+    </div>
+    <div class="card">
       <h2>報表標題</h2>
       <input id="setTitle" placeholder="例如：○○文理短期補習班（進銷存報表）">
       <div class="hint">列印月報表時顯示在最上方。</div>
     </div>
     <div class="card">
-      <h2>備份與分享到其他裝置</h2>
-      <p class="hint" style="font-size:15px">資料存在<b>這台裝置的瀏覽器</b>裡，其他裝置看不到。要把資料搬到手機，或定期備份，請用下面的按鈕。</p>
+      <h2>備份檔</h2>
+      <p class="hint" style="font-size:15px">把目前的全部資料存成一個檔案，可以當作備份，或在沒連試算表時搬到其他裝置。連上試算表時，「還原」會取代試算表裡的資料。</p>
       <div class="row">
         <button class="btn pink" id="bkShare">📤 分享備份檔</button>
         <button class="btn primary" id="bkDown">⬇ 下載備份檔</button>
@@ -281,15 +316,14 @@
       <div class="hint" id="bkInfo"></div>
     </div>
     <div class="card">
-      <h2>📲 電腦的資料怎麼放到手機？</h2>
+      <h2>📲 手機怎麼連上？</h2>
       <ol class="steps">
-        <li>在<b>電腦</b>這頁按「⬇ 下載備份檔」，會存下一個 <code>.json</code> 檔。</li>
-        <li>把檔案傳到手機：用 <b>LINE</b> 傳給自己（Keep 筆記或自己的聊天室），或放到 <b>Google 雲端硬碟</b>、用 Email 寄給自己。</li>
-        <li>手機打開這個網頁 → 下方「備份分享」→「⬆ 從備份檔還原」→ 選剛剛的檔案。<br>
-          <span class="hint">iPhone：在 LINE 點檔案 → 右上分享 →「儲存到檔案」，還原時從「檔案」裡選。</span></li>
+        <li>先在<b>電腦</b>完成上面的「Google 試算表同步」。</li>
+        <li>電腦按「📱 手機設定 QR」，用<b>手機相機</b>掃畫面上的 QR Code，就會打開已經連好的頁面。<br>
+          <span class="hint">或按「🔗 複製設定連結」，用 LINE 傳給自己，在手機點開。</span></li>
+        <li>建議在手機瀏覽器選「加入主畫面」，之後像 App 一樣直接打開。</li>
       </ol>
-      <p class="hint" style="font-size:14.5px">⚠️ 還原會<b>取代</b>手機上原本的資料。搬過去之後兩邊<b>不會自動同步</b>，建議固定用一台記帳；要換另一台記帳時，先在原本那台備份、再到另一台還原。<br>
-      手機傳回電腦也一樣：手機按「📤 分享備份檔」直接傳到 LINE，電腦再還原。</p>
+      <p class="hint" style="font-size:14.5px">還沒連試算表時，也可以用下面的備份檔搬資料（還原會取代原本的資料，之後不會自動同步）。</p>
     </div>
     <div class="card">
       <h2>範例資料</h2>
@@ -325,9 +359,9 @@
     <label>備註</label><input id="tNote" autocomplete="off">
     <div class="row">
       <button class="btn" id="tCancel">取消</button>
-      <button class="btn green" id="tSave">儲存</button>
+      <button class="btn green" id="tSave" data-save>儲存</button>
     </div>
-    <div class="row"><button class="btn red" id="tDel">刪除這筆</button></div>
+    <div class="row"><button class="btn red" id="tDel" data-save>刪除這筆</button></div>
   </div>
 </div>
 
@@ -352,9 +386,9 @@
     <label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="iHidden" style="width:auto"> 停用（不再出現在記帳選單）</label>
     <div class="row">
       <button class="btn" id="iCancel">取消</button>
-      <button class="btn green" id="iSave">儲存</button>
+      <button class="btn green" id="iSave" data-save>儲存</button>
     </div>
-    <div class="row" id="iDelRow"><button class="btn red" id="iDel">刪除品項</button></div>
+    <div class="row" id="iDelRow"><button class="btn red" id="iDel" data-save>刪除品項</button></div>
   </div>
 </div>
 
@@ -370,19 +404,95 @@
   const TYPE_ORDER = { open:0, in:1, sale:2, use:2 };
 
   // ---------- 資料 ----------
-  let db = load();
-  function load() {
+  // 本機模式：資料存在這台瀏覽器（KEY）
+  // 雲端模式：資料存在 Google 試算表，這台只留一份快取（CACHE_KEY）方便快速開啟
+  const CFG_KEY = 'teachingAidInventory.cloud';
+  const CACHE_KEY = 'teachingAidInventory.cloudCache';
+  const BACKUP_KEY = 'teachingAidInventory.lastBackup';
+  let cfg = {};
+  try { cfg = JSON.parse(localStorage.getItem(CFG_KEY)) || {}; } catch (e) {}
+  const isCloud = () => !!(cfg.api && cfg.pin);
+  let db = load(isCloud() ? CACHE_KEY : KEY);
+  function load(key) {
     try {
-      const d = JSON.parse(localStorage.getItem(KEY));
-      if (d && Array.isArray(d.items) && Array.isArray(d.txns)) return Object.assign({ settings:{}, seq:1 }, d);
+      const d = JSON.parse(localStorage.getItem(key));
+      if (d && Array.isArray(d.items) && Array.isArray(d.txns)) return Object.assign({ settings:{} }, d);
     } catch (e) {}
-    return { items:[], txns:[], settings:{}, seq:1 };
+    return { items:[], txns:[], settings:{} };
   }
-  function save() {
-    db.savedAt = new Date().toISOString();
-    localStorage.setItem(KEY, JSON.stringify(db));
+  function saveLocal() { localStorage.setItem(isCloud() ? CACHE_KEY : KEY, JSON.stringify(db)); }
+  let idCounter = 0;
+  const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const newN = () => Date.now() * 100 + (idCounter++ % 100);
+
+  // 和後端 Code.gs 相同的動作，本機模式直接在瀏覽器執行
+  function applyOps(d, ops) {
+    const upsert = (arr, list) => { for (const x of list) { const i = arr.findIndex(y => y.id === x.id); if (i >= 0) arr[i] = x; else arr.push(x); } };
+    for (const o of ops) {
+      if (o.op === 'upsertItems') upsert(d.items, o.items);
+      else if (o.op === 'upsertTxns') upsert(d.txns, o.txns);
+      else if (o.op === 'deleteItem') { d.items = d.items.filter(i => i.id !== o.id); d.txns = d.txns.filter(t => t.itemId !== o.id); }
+      else if (o.op === 'deleteTxn') d.txns = d.txns.filter(t => t.id !== o.id);
+      else if (o.op === 'setSettings') Object.assign(d.settings, o.values);
+      else if (o.op === 'replaceAll') { d.items = o.data.items || []; d.txns = o.data.txns || []; d.settings = Object.assign({}, o.data.settings); }
+    }
   }
-  const newId = p => p + (db.seq++);
+
+  // ---------- 雲端（Google 試算表） ----------
+  async function api(action, params = {}, c = cfg) {
+    let res;
+    try {
+      if (action === 'data') {
+        const u = new URL(c.api); u.searchParams.set('action', 'data'); u.searchParams.set('pin', c.pin);
+        res = await fetch(u);
+      } else {
+        res = await fetch(c.api, { method:'POST', body:JSON.stringify(Object.assign({ action, pin:c.pin }, params)), headers:{ 'Content-Type':'text/plain;charset=utf-8' } });
+      }
+    } catch (e) { throw new Error('網路連線失敗，請再試一次'); }
+    const j = await res.json().catch(() => { throw new Error('伺服器回應錯誤：請確認網址是 /exec 結尾，部署時「誰可以存取」選「所有人」'); });
+    if (!j.ok) throw new Error(j.error || '發生錯誤');
+    return j;
+  }
+  let busy = 0, lastSync = null, syncErr = '';
+  function setStatus() {
+    const el = $('syncPill');
+    if (!isCloud()) { el.textContent = '📱 本機'; el.className = 'pill local'; }
+    else if (busy) { el.textContent = '⏳ 同步中'; el.className = 'pill'; }
+    else if (syncErr) { el.textContent = '⚠️ 未同步'; el.className = 'pill err'; }
+    else { el.textContent = '☁️ 已同步' + (lastSync ? ' ' + lastSync.toLocaleTimeString('zh-TW', { hour:'2-digit', minute:'2-digit' }) : ''); el.className = 'pill ok'; }
+    $('localBanner').style.display = isCloud() ? 'none' : '';
+    document.querySelectorAll('[data-save]').forEach(b => b.disabled = busy > 0);
+  }
+  function setData(d) {
+    db = { items:d.items || [], txns:d.txns || [], settings:d.settings || {} };
+    lastSync = new Date(); syncErr = ''; saveLocal();
+  }
+  // 所有修改都經過這裡：本機模式直接改；雲端模式送到試算表，成功後用試算表的最新資料更新畫面
+  async function commit(ops, okMsg) {
+    if (!isCloud()) {
+      applyOps(db, ops); saveLocal(); renderAll(); if (okMsg) toast(okMsg); return true;
+    }
+    busy++; setStatus();
+    try {
+      setData(await api('apply', { ops }));
+      if (okMsg) toast(okMsg);
+      return true;
+    } catch (e) {
+      syncErr = e.message; toast('儲存失敗：' + e.message, true); return false;
+    } finally { busy--; setStatus(); renderAll(); }
+  }
+  async function refresh(quiet) {
+    if (!isCloud() || busy) return;
+    busy++; setStatus();
+    try {
+      const d = await api('data');
+      const changed = JSON.stringify({ items:d.items, txns:d.txns, settings:d.settings }) !== JSON.stringify(db);
+      setData(d);
+      if (changed && !document.querySelector('.overlay.show')) renderAll();
+      if (!quiet) toast('已同步最新資料');
+    } catch (e) { syncErr = e.message; if (!quiet) toast(e.message, true); }
+    finally { busy--; setStatus(); }
+  }
   const itemById = id => db.items.find(i => i.id === id);
   const itemLabel = it => it ? (it.group ? `${it.group} ${it.name}` : it.name) : '（已刪除的品項）';
 
@@ -528,17 +638,16 @@
         (qty > q ? `　<span class="neg">⚠ 庫存不夠，仍可儲存（庫存會變負數）</span>` : '');
     }
   }
-  $('rSave').onclick = () => {
+  $('rSave').onclick = async () => {
     const it = itemById($('rItem').value);
     if (!it) return toast('請先選品項', true);
     const qty = Math.floor(+$('rQty').value || 0);
     if (qty <= 0) return toast('數量要大於 0', true);
     if (!$('rDate').value) return toast('請選日期', true);
-    const tx = { id:newId('t'), n:db.seq, date:$('rDate').value, type:recType, itemId:it.id, qty,
+    const tx = { id:newId('t'), n:newN(), date:$('rDate').value, type:recType, itemId:it.id, qty,
       price: recType === 'use' ? 0 : (+$('rPrice').value || 0), disc: recType === 'use' ? 0 : (+$('rDisc').value || 0),
       note:$('rNote').value.trim() };
-    db.txns.push(tx); save();
-    toast(`已記錄：${TYPES[recType]} ${itemLabel(it)} × ${qty}`);
+    if (!await commit([{ op:'upsertTxns', txns:[tx] }], `已記錄：${TYPES[recType]} ${itemLabel(it)} × ${qty}`)) return;
     $('rQty').value = 1; $('rDisc').value = ''; $('rNote').value = '';
     $('recMonth').value = tx.date.slice(0, 7);
     fillDefaultPrice(); renderRec();
@@ -585,17 +694,16 @@
     $('tType').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   });
   $('tCancel').onclick = () => $('txDlg').classList.remove('show');
-  $('tSave').onclick = () => {
+  $('tSave').onclick = async () => {
     const qty = Math.floor(+$('tQty').value || 0);
     if (qty <= 0) return toast('數量要大於 0', true);
-    Object.assign(editTx, { type:editTxType, date:$('tDate').value || editTx.date, itemId:$('tItem').value, qty,
+    const tx = Object.assign({}, editTx, { type:editTxType, date:$('tDate').value || editTx.date, itemId:$('tItem').value, qty,
       price: editTxType === 'use' ? 0 : (+$('tPrice').value || 0), disc: editTxType === 'use' ? 0 : (+$('tDisc').value || 0), note:$('tNote').value.trim() });
-    save(); $('txDlg').classList.remove('show'); renderAll(); toast('已修改');
+    if (await commit([{ op:'upsertTxns', txns:[tx] }], '已修改')) $('txDlg').classList.remove('show');
   };
-  $('tDel').onclick = () => {
+  $('tDel').onclick = async () => {
     if (!confirm('確定刪除這筆紀錄？')) return;
-    db.txns = db.txns.filter(t => t !== editTx); save();
-    $('txDlg').classList.remove('show'); renderAll(); toast('已刪除');
+    if (await commit([{ op:'deleteTxn', id:editTx.id }], '已刪除')) $('txDlg').classList.remove('show');
   };
 
   // ---------- 庫存 ----------
@@ -776,29 +884,28 @@
     setTimeout(() => $(it ? 'iCost' : 'iName').focus(), 50);
   }
   $('iCancel').onclick = () => $('itemDlg').classList.remove('show');
-  $('iSave').onclick = () => {
+  $('iSave').onclick = async () => {
     const name = $('iName').value.trim();
     if (!name) return toast('請輸入品名', true);
     const group = $('iGroup').value.trim();
     if (db.items.some(i => i !== editItem && i.name === name && (i.group || '') === group)) return toast('已經有同名的品項', true);
     const v = { group, name, cost: +$('iCost').value || 0, price: +$('iPrice').value || 0, unit: $('iUnit').value.trim(),
       packName: $('iPackName').value.trim(), packSize: Math.floor(+$('iPackSize').value || 0), hidden: $('iHidden').checked };
-    if (editItem) Object.assign(editItem, v); else db.items.push(Object.assign({ id:newId('i') }, v));
-    save(); $('itemDlg').classList.remove('show'); renderAll(); toast('已儲存品項');
+    const it = Object.assign({ id: editItem ? editItem.id : newId('i') }, v);
+    if (await commit([{ op:'upsertItems', items:[it] }], '已儲存品項')) $('itemDlg').classList.remove('show');
   };
-  $('iDel').onclick = () => {
+  $('iDel').onclick = async () => {
     const used = db.txns.filter(t => t.itemId === editItem.id).length;
     if (used) { if (!confirm(`「${itemLabel(editItem)}」有 ${used} 筆紀錄，建議改用「停用」。\n仍要刪除品項和這 ${used} 筆紀錄嗎？`)) return; }
     else if (!confirm(`確定刪除「${itemLabel(editItem)}」？`)) return;
-    db.txns = db.txns.filter(t => t.itemId !== editItem.id);
-    db.items = db.items.filter(i => i !== editItem); save();
-    $('itemDlg').classList.remove('show'); renderAll(); toast('已刪除品項');
+    if (await commit([{ op:'deleteItem', id:editItem.id }], '已刪除品項')) $('itemDlg').classList.remove('show');
   };
 
   // ---------- 備份／設定 ----------
-  $('setTitle').addEventListener('change', () => { db.settings.title = $('setTitle').value.trim(); save(); toast('已儲存標題'); });
+  $('setTitle').addEventListener('change', () => commit([{ op:'setSettings', values:{ title:$('setTitle').value.trim() } }], '已儲存標題'));
+  const markBackup = () => localStorage.setItem(BACKUP_KEY, new Date().toISOString());
   $('bkDown').onclick = () => {
-    db.settings.lastBackup = new Date().toISOString(); save();
+    markBackup();
     download(`教具進銷存報表備份_${todayStr()}.json`, JSON.stringify(db, null, 1), 'application/json');
     renderMore();
   };
@@ -809,12 +916,12 @@
       const file = new File([text], name, { type:'application/json' });
       if (navigator.canShare && navigator.canShare({ files:[file] })) {
         await navigator.share({ files:[file], title:name });
-        db.settings.lastBackup = new Date().toISOString(); save(); renderMore();
+        markBackup(); renderMore();
         return;
       }
     } catch (e) { if (e.name === 'AbortError') return; }
     toast('這個瀏覽器不能直接分享，改為下載檔案，請再用 LINE 或雲端硬碟傳送');
-    db.settings.lastBackup = new Date().toISOString(); save();
+    markBackup();
     download(name, text, 'application/json'); renderMore();
   };
   $('bkUp').onclick = () => $('bkFile').click();
@@ -823,16 +930,17 @@
     try {
       const d = JSON.parse(await f.text());
       if (!Array.isArray(d.items) || !Array.isArray(d.txns)) throw new Error('格式不對');
-      if (!confirm(`備份檔有 ${d.items.length} 個品項、${d.txns.length} 筆紀錄。\n還原會取代目前所有資料，確定嗎？`)) return;
-      db = Object.assign({ settings:{}, seq:1 }, d); save(); renderAll(); toast('已還原');
+      const where = isCloud() ? 'Google 試算表裡（所有裝置）' : '這台裝置';
+      if (!confirm(`備份檔有 ${d.items.length} 個品項、${d.txns.length} 筆紀錄。\n還原會取代${where}目前所有資料，確定嗎？`)) return;
+      await commit([{ op:'replaceAll', data:{ items:d.items, txns:d.txns.map(t => Object.assign({ n:0 }, t)), settings:d.settings || {} } }], '已還原');
     } catch (e) { toast('讀取備份失敗：' + e.message, true); }
   };
   $('wipeBtn').onclick = () => {
     if (!confirm('確定清除全部品項和紀錄？（建議先下載備份）')) return;
     if (!confirm('再確認一次：清除後無法復原。')) return;
-    db = { items:[], txns:[], settings:db.settings, seq:1 }; save(); renderAll(); toast('已清除');
+    commit([{ op:'replaceAll', data:{ items:[], txns:[], settings:db.settings } }], '已清除');
   };
-  $('seedBtn').onclick = () => {
+  $('seedBtn').onclick = async () => {
     if (db.items.length && !confirm('目前已有資料，範例會加在後面（同名品項不重複新增）。繼續嗎？')) return;
     // [分類, 品名, 成本, 售價, 單位, 包裝名, 每包數量, 期初數量]
     const seed = [
@@ -854,21 +962,96 @@
       ['', '合格狀', 130, 0, '包', '', 0, 0],
       ['', 'E 5A-28 解答', 50, 0, '本', '', 0, 0],
     ];
-    let added = 0;
+    const items = [], txns = [];
     for (const [group, name, cost, price, unit, packName, packSize, q] of seed) {
       if (db.items.some(i => i.name === name && (i.group || '') === group)) continue;
       const it = { id:newId('i'), group, name, cost, price, unit, packName, packSize, hidden:false };
-      db.items.push(it); added++;
-      if (q) db.txns.push({ id:newId('t'), n:db.seq, date:'2026-12-01', type:'open', itemId:it.id, qty:q, price:cost, disc:0, note:'115/11 月底結存' });
+      items.push(it);
+      if (q) txns.push({ id:newId('t'), n:newN(), date:'2026-12-01', type:'open', itemId:it.id, qty:q, price:cost, disc:0, note:'115/11 月底結存' });
     }
-    if (!db.settings.title) db.settings.title = '教具進銷存報表';
-    save(); renderAll(); toast(`已載入 ${added} 個品項`);
+    const ops = [{ op:'upsertItems', items }, { op:'upsertTxns', txns }];
+    if (!db.settings.title) ops.push({ op:'setSettings', values:{ title:'教具進銷存報表' } });
+    await commit(ops, `已載入 ${items.length} 個品項`);
   };
   function renderMore() {
     $('setTitle').value = db.settings.title || '';
-    const lb = db.settings.lastBackup;
-    $('bkInfo').textContent = `目前 ${db.items.length} 個品項、${db.txns.length} 筆紀錄。` + (lb ? `上次備份：${new Date(lb).toLocaleString('zh-TW')}` : '還沒有備份過。');
+    const lb = localStorage.getItem(BACKUP_KEY);
+    $('bkInfo').textContent = `目前 ${db.items.length} 個品項、${db.txns.length} 筆紀錄。` + (lb ? `這台上次備份：${new Date(lb).toLocaleString('zh-TW')}` : '這台還沒有備份過。');
+    renderCloud();
   }
+
+  // ---------- 雲端設定 ----------
+  function renderCloud() {
+    $('cloudOff').style.display = isCloud() ? 'none' : '';
+    $('cloudOn').style.display = isCloud() ? '' : 'none';
+    if (!isCloud()) {
+      if (!$('cApi').value) $('cApi').value = cfg.lastApi || '';
+      const n = load(KEY);
+      $('cLocalInfo').textContent = n.items.length || n.txns.length ? `這台裝置目前有 ${n.items.length} 個品項、${n.txns.length} 筆紀錄；連線後如果試算表是空的，可以一鍵上傳。` : '';
+    } else {
+      $('cState').innerHTML = `已連線 Google 試算表，電腦、手機、平板的資料會自動同步。` + (syncErr ? `<br><span class="neg">上次同步失敗：${esc(syncErr)}</span>` : '');
+      $('qrBox').innerHTML = '';
+    }
+  }
+  async function connect(api, pin) {
+    api = (api || '').trim(); pin = (pin || '').trim();
+    if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(api)) return toast('網址要是 https://script.google.com/… 開頭', true);
+    if (!pin) return toast('請輸入密碼', true);
+    const c = { api, pin };
+    $('cConnect').disabled = true; $('cConnect').textContent = '連線中…';
+    try {
+      const d = await api_(c);
+      const local = isCloud() ? { items:[], txns:[] } : load(KEY);
+      const remoteEmpty = !d.items.length && !d.txns.length;
+      let upload = false;
+      if (remoteEmpty && (local.items.length || local.txns.length)) {
+        upload = confirm(`連線成功！試算表目前是空的。\n要把這台裝置上的 ${local.items.length} 個品項、${local.txns.length} 筆紀錄上傳到試算表嗎？\n（之後其他裝置都會看到這些資料）`);
+      } else if (!remoteEmpty && (local.items.length || local.txns.length) && !isCloud()) {
+        alert('連線成功！試算表裡已經有資料，接下來會使用試算表的資料。\n這台原本的資料仍保留在本機，「中斷連線」後可以再看到。');
+      }
+      cfg = c; localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+      setData(d);
+      if (upload) await commit([{ op:'replaceAll', data:{ items:local.items, txns:local.txns, settings:local.settings || {} } }], '已上傳到試算表');
+      toast('已連線 Google 試算表');
+    } catch (e) { toast('連線失敗：' + e.message, true); }
+    finally { $('cConnect').disabled = false; $('cConnect').textContent = '連線並同步'; setStatus(); renderAll(); }
+  }
+  const api_ = c => api('data', {}, c);
+  $('cConnect').onclick = () => connect($('cApi').value, $('cPin').value);
+  $('cRefresh').onclick = () => refresh(false);
+  $('syncPill').onclick = () => {
+    if (isCloud()) refresh(false);
+    else document.querySelector('nav button[data-tab=more]').click();
+  };
+  $('bannerGo').onclick = () => document.querySelector('nav button[data-tab=more]').click();
+  $('cDisconnect').onclick = () => {
+    if (!confirm('中斷連線後，這台會改回本機模式（試算表裡的資料不會被刪除）。確定嗎？')) return;
+    cfg = { lastApi: cfg.api }; localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); localStorage.removeItem(CACHE_KEY);
+    db = load(KEY); syncErr = ''; setStatus(); renderAll(); toast('已改回本機模式');
+  };
+  const setupLink = () => location.origin + location.pathname + '#api=' + encodeURIComponent(cfg.api) + '&pin=' + encodeURIComponent(cfg.pin);
+  $('cQr').onclick = async () => {
+    try {
+      if (!window.qrcode) await new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; sc.onload = ok; sc.onerror = () => bad(new Error('QR 產生器載入失敗')); document.head.appendChild(sc); });
+      const q = qrcode(0, 'M'); q.addData(setupLink()); q.make();
+      $('qrBox').innerHTML = `<div class="qr">${q.createSvgTag({ cellSize:5, margin:4, scalable:true })}</div>
+        <div class="hint">用手機<b>內建相機</b>掃這個 QR，就會打開已經設定好的頁面。QR 裡含有密碼，請不要外流。</div>`;
+    } catch (e) { toast(e.message, true); }
+  };
+  $('cCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText(setupLink()); toast('已複製設定連結，可以用 LINE 傳給自己'); }
+    catch (e) { prompt('請複製這個連結', setupLink()); }
+  };
+
+  // 手機掃設定 QR 打開時：網址後面帶 #api=…&pin=…
+  if (location.hash.length > 1) {
+    const h = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, '', location.pathname + location.search);
+    if (h.get('api') && h.get('pin')) setTimeout(() => connect(h.get('api'), h.get('pin')), 0);
+  }
+  // 自動同步：打開頁面、切回這個分頁時，以及每 30 秒
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(true); });
+  setInterval(() => { if (document.visibilityState === 'visible') refresh(true); }, 30000);
 
   function renderAll() {
     const tab = (document.querySelector('nav button.on') || {}).dataset?.tab;
@@ -878,7 +1061,9 @@
     else if (tab === 'items') renderItems();
     else renderMore();
   }
+  setStatus();
   renderAll();
+  refresh(true);
 })();
 </script>
 </body>

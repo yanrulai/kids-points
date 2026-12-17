@@ -162,7 +162,7 @@
       <p class="muted" id="isStock" style="margin:10px 0 0"></p>
     </div>
     <div class="bar">
-      <input id="isQ" type="search" placeholder="搜尋姓名或學號" autocomplete="off">
+      <input id="isQ" type="search" placeholder="搜尋姓名" autocomplete="off">
       <label class="muted"><input type="checkbox" id="isHide"> 隱藏已領</label>
     </div>
     <div class="bar">
@@ -179,7 +179,7 @@
   <!-- 學生 -->
   <section id="tab-students">
     <div class="bar">
-      <input id="stQ" type="search" placeholder="搜尋姓名或學號" autocomplete="off">
+      <input id="stQ" type="search" placeholder="搜尋姓名" autocomplete="off">
     </div>
     <div class="bar">
       <button class="btn primary" id="stAdd">＋ 新增學生</button>
@@ -215,7 +215,7 @@
         <label>品項<select id="rcItem"></select></label>
         <label>從<input id="rcFrom" type="date"></label>
         <label>到<input id="rcTo" type="date"></label>
-        <label>搜尋<input id="rcQ" type="search" placeholder="姓名、學號、經手人" autocomplete="off"></label>
+        <label>搜尋<input id="rcQ" type="search" placeholder="姓名、經手人、備註" autocomplete="off"></label>
       </div>
     </div>
     <div class="bar">
@@ -232,7 +232,6 @@
 <div class="overlay" id="dlgStu">
   <div class="dialog">
     <h2 id="stuTitle"></h2>
-    <label>學號（空白會自動產生，存檔後不能修改）</label><input id="fId" autocomplete="off">
     <label>姓名</label><input id="fName" autocomplete="off">
     <label>入學學年</label><input id="fYear" autocomplete="off" inputmode="numeric">
     <label>備註</label><input id="fNote" autocomplete="off">
@@ -250,14 +249,13 @@
 <div class="overlay" id="dlgImport">
   <div class="dialog">
     <h2>批次匯入學生</h2>
-    <p class="muted" style="margin:0">從 Excel／Google 試算表複製貼上，一行一位。欄位順序：<br>
-      <b>學號、姓名</b>（2 欄）或只有 <b>姓名</b>（1 欄，學號自動產生）。<br>
-      可以用 Tab、逗號分隔。第一行如果是標題（含「姓名」）會自動略過。</p>
-    <label>名單</label><textarea id="imText" rows="9" placeholder="S0101	王小明&#10;S0102	陳小美"></textarea>
+    <p class="muted" style="margin:0">從 Excel／Google 試算表複製貼上：      <b>姓名</b>，一行一位；也可以用逗號、頓號把好幾個名字放在同一行。<br>
+      名單裡已經有的名字會自動略過。</p>
+    <label>名單</label><textarea id="imText" rows="9" placeholder="王小明&#10;陳小美&#10;林大寶"></textarea>
     <div class="form" style="margin-top:4px">
       <label>入學學年<input id="imYear" inputmode="numeric" autocomplete="off"></label>
     </div>
-    <p class="muted" id="imPreview"></p>
+    <p class="muted" id="imPreview" style="white-space:pre-line"></p>
     <div class="msg" id="imMsg"></div>
     <div class="row">
       <button class="btn" data-close>取消</button>
@@ -444,7 +442,7 @@
         const d = date(p.date), q = qty(p.qty || 1), by = text(p.by, '經手人', 30), note = text(p.note, '備註', 100), ts = nowStr();
         const got = new Set(db.outs.filter(r => r.itemId === it.id).map(r => r.stuId));
         const add = [], skipped = [];
-        ids.forEach(id => { const s = db.students.find(x => x.id === id) || fail('找不到學號 ' + id + '，請重新整理');
+        ids.forEach(id => { const s = db.students.find(x => x.id === id) || fail('找不到這位學生，請重新整理');
           if (it.once && got.has(id)) { skipped.push(s.name); return; }
           add.push({ id: nid('R'), date: d, stuId: s.id, stuName: s.name, itemId: it.id, itemName: it.name, qty: q, by, note, ts }); });
         if (add.length * q > stock(it.id)) fail('「' + it.name + '」庫存不足：需要 ' + add.length * q + '，目前只剩 ' + stock(it.id) + '。請先到「庫存」登記入庫。');
@@ -561,7 +559,7 @@
   function gridCols() { const t = $('grType').value; return DB.items.filter(i => (i.type || '其他') === t); }
   function gridRows() {
     const q = $('grQ').value.trim();
-    return DB.students.filter(s => (!q || s.name.includes(q) || s.id.toUpperCase().includes(q.toUpperCase())));
+    return DB.students.filter(s => (!q || s.name.toUpperCase().includes(q.toUpperCase())));
   }
   function renderGrid() {
     const cols = gridCols(), rows = gridRows();
@@ -569,7 +567,7 @@
     if (!cols.length) { t.append(el('tr', null, el('td', { class: 'empty' }, '這個類別沒有品項'))); return; }
     t.append(el('tr', null, el('th', null, '姓名'), cols.map(i => el('th', { title: `庫存 ${stock.get(i.id)}` }, i.name))));
     rows.forEach(s => t.append(el('tr', null,
-      el('td', { title: s.id, onclick: () => openStudent(s), style: 'cursor:pointer' }, s.name),
+      el('td', { title: s.note || '', onclick: () => openStudent(s), style: 'cursor:pointer' }, s.name),
       cols.map(i => {
         const recs = recvOf(s.id, i.id);
         const td = el('td', { class: 'g ' + (recs.length ? 'has' : 'empty-cell') });
@@ -675,7 +673,7 @@
 
   function issueList() {
     const q = $('isQ').value.trim(), itemId = $('isItem').value;
-    return DB.students.filter(s => (!q || s.name.includes(q) || s.id.toUpperCase().includes(q.toUpperCase()))
+    return DB.students.filter(s => (!q || s.name.toUpperCase().includes(q.toUpperCase()))
       && !($('isHide').checked && recvOf(s.id, itemId).length));
   }
   function renderIssue() {
@@ -689,7 +687,7 @@
       if (locked) selected.delete(s.id);
       const cb = el('input', { type: 'checkbox', checked: selected.has(s.id), disabled: locked });
       const li = el('li', { class: 'click' + (locked ? ' dis' : '') }, cb,
-        el('div', { class: 'grow' }, el('div', { class: 'nm' }, s.name), el('div', { class: 'meta' }, s.id)),
+        el('div', { class: 'grow' }, el('div', { class: 'nm' }, s.name), s.note ? el('div', { class: 'meta' }, s.note) : ''),
         recs.length ? el('span', { class: 'tag ok' }, `已領 ${recs.map(r => r.date.slice(5)).join('、')}`) : el('span', { class: 'tag' }, '未領'));
       li.onclick = e => {
         if (locked) return;
@@ -739,10 +737,10 @@
   $('stQ').addEventListener('input', renderStudents);
   function renderStudents() {
     const q = $('stQ').value.trim();
-    const list = DB.students.filter(s => (!q || s.name.includes(q) || s.id.toUpperCase().includes(q.toUpperCase())));
+    const list = DB.students.filter(s => (!q || s.name.toUpperCase().includes(q.toUpperCase())));
     const ul = $('stList'); ul.textContent = '';
     list.forEach(s => ul.append(el('li', { class: 'click', onclick: () => openStudent(s) },
-      el('div', { class: 'grow' }, el('div', { class: 'nm' }, s.name), el('div', { class: 'meta' }, [s.id, s.year && s.year + '學年'].filter(Boolean).join('・'))),
+      el('div', { class: 'grow' }, el('div', { class: 'nm' }, s.name), el('div', { class: 'meta' }, [s.year && s.year + '學年', s.note].filter(Boolean).join('・'))),
       el('div', { class: 'tags' }, DB.items.map(i => {
         const recs = recvOf(s.id, i.id); const n = recs.reduce((a, r) => a + r.qty, 0);
         return el('span', { class: 'tag' + (n ? ' ok' : '') }, (n ? '✓' : '—') + i.name + (n > 1 ? `×${n}` : ''));
@@ -755,7 +753,6 @@
   function openStudent(s) {
     editingStu = s || null;
     $('stuTitle').textContent = s ? `學生：${s.name}` : '新增學生';
-    $('fId').value = s ? s.id : ''; $('fId').disabled = !!s;
     $('fName').value = s ? s.name : '';
     $('fYear').value = s ? s.year : (DB.students.length ? DB.students[DB.students.length - 1].year : '');
     $('fNote').value = s ? s.note : '';
@@ -776,15 +773,15 @@
   $('stAdd').onclick = () => openStudent(null);
   $('stuSave').onclick = async () => {
     const p = { name: $('fName').value, year: $('fYear').value, note: $('fNote').value };
-    if (editingStu) p.origId = editingStu.id; else p.id = $('fId').value.trim();
+    if (editingStu) p.origId = editingStu.id;
     if (!p.name.trim()) { $('stuMsg').textContent = '請輸入姓名'; return; }
     if (!editingStu) {
       const dup = DB.students.find(x => x.name === p.name.trim());
-      if (dup && !confirm(`已經有一位「${dup.name}」（${dup.id}），確定還要新增嗎？`)) return;
+      if (dup && !confirm(`已經有一位「${dup.name}」，確定還要新增同名的學生嗎？\n（建議在備註寫上能分辨的資訊）`)) return;
     }
     try {
       const r = await run('saveStudent', p); if (!r) return;
-      closeDlg('dlgStu'); toast(editingStu ? '已更新' : `已新增 ${p.name.trim()}（${r.id}）`);
+      closeDlg('dlgStu'); toast(editingStu ? '已更新' : `已新增 ${p.name.trim()}`);
     } catch (e) { $('stuMsg').textContent = e.message; }
   };
   $('stuDel').onclick = async () => {
@@ -796,15 +793,18 @@
   /* 批次匯入 */
   function parseImport() {
     const year = $('imYear').value.trim();
-    return $('imText').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
-      .map(l => l.split(/\t|,|，/).map(x => x.trim()))
-      .filter(c => !c.some(x => x === '姓名'))
-      .map(c => c.length >= 2 ? { id: c[0], name: c[1], year } : { id: '', name: c[0], year })
-      .filter(r => r.name);
+    const have = new Set(DB.students.map(s => s.name));
+    const names = $('imText').value.split(/\r?\n|\t|,|，|、/).map(x => x.trim())
+      .filter(x => x && x !== '姓名' && !/^[A-Za-z]?\d+$/.test(x));
+    const rows = [], skipped = [];
+    names.forEach(name => { if (have.has(name)) skipped.push(name); else { have.add(name); rows.push({ name, year }); } });
+    rows.skipped = skipped;
+    return rows;
   }
   function previewImport() {
     const rows = parseImport();
-    $('imPreview').textContent = rows.length ? `將匯入 ${rows.length} 位，例如：` + rows.slice(0, 3).map(r => r.name + (r.id ? `（${r.id}）` : '')).join('、') : '';
+    $('imPreview').textContent = (rows.length ? `將匯入 ${rows.length} 位，例如：` + rows.slice(0, 3).map(r => r.name).join('、') : '')
+      + (rows.skipped.length ? `\n已經在名單裡、會略過：${rows.skipped.join('、')}` : '');
   }
   ['imText', 'imYear'].forEach(id => $(id).addEventListener('input', previewImport));
   $('stImport').onclick = () => {
@@ -814,11 +814,11 @@
   };
   $('imGo').onclick = async () => {
     const rows = parseImport();
-    if (!rows.length) { $('imMsg').textContent = '請先貼上名單'; return; }
+    if (!rows.length) { $('imMsg').textContent = rows.skipped.length ? '這些名字都已經在名單裡了' : '請先貼上名單'; return; }
     try {
       const r = await run('importStudents', { rows }); if (!r) return;
       closeDlg('dlgImport');
-      toast(`✅ 匯入 ${r.added} 位` + (r.skipped.length ? `\n學號重複、略過 ${r.skipped.length} 位：${r.skipped.slice(0, 10).join('、')}` : ''));
+      toast(`✅ 匯入 ${r.added} 位` + (rows.skipped.length ? `\n已在名單、略過 ${rows.skipped.length} 位` : ''));
     } catch (e) { $('imMsg').textContent = e.message; }
   };
 
@@ -890,23 +890,23 @@
     const item = $('rcItem').value, from = $('rcFrom').value, to = $('rcTo').value, q = $('rcQ').value.trim().toUpperCase();
     return DB.outs.filter(r => (!item || r.itemId === item)
       && (!from || r.date >= from) && (!to || r.date <= to)
-      && (!q || [r.stuName, r.stuId, r.by, r.note].some(x => String(x || '').toUpperCase().includes(q))))
-      .sort((a, b) => cmp(b.date, a.date) || cmp(a.stuId, b.stuId));
+      && (!q || [r.stuName, r.by, r.note].some(x => String(x || '').toUpperCase().includes(q))))
+      .sort((a, b) => cmp(b.date, a.date) || cmp(a.stuName, b.stuName));
   }
   function renderRecords() {
     const list = recordList();
     const t = $('rcTable'); t.textContent = '';
-    t.append(el('tr', null, ['發放日期', '姓名', '學號', '品項'].map(h => el('th', null, h)), el('th', { class: 'num' }, '數量'), ['經手人', '備註', ''].map(h => el('th', null, h))));
-    list.slice(0, 500).forEach(r => t.append(el('tr', null, el('td', null, r.date), el('td', null, r.stuName), el('td', null, r.stuId),
+    t.append(el('tr', null, ['發放日期', '姓名', '品項'].map(h => el('th', null, h)), el('th', { class: 'num' }, '數量'), ['經手人', '備註', ''].map(h => el('th', null, h))));
+    list.slice(0, 500).forEach(r => t.append(el('tr', null, el('td', null, r.date), el('td', null, r.stuName),
       el('td', null, r.itemName), el('td', { class: 'num' }, r.qty), el('td', null, r.by), el('td', null, r.note),
       el('td', null, el('button', { class: 'btn small red', onclick: () => delRecord(r) }, '刪除')))));
-    if (!list.length) t.append(el('tr', null, el('td', { class: 'empty', colspan: 8 }, '沒有紀錄')));
+    if (!list.length) t.append(el('tr', null, el('td', { class: 'empty', colspan: 7 }, '沒有紀錄')));
     const total = list.reduce((s, r) => s + r.qty, 0);
     $('rcSummary').textContent = `共 ${list.length} 筆，${total} 份` + (list.length > 500 ? '（畫面只顯示前 500 筆，匯出 CSV 可看全部）' : '');
   }
   $('rcCsv').onclick = () => {
-    const head = ['發放日期', '學號', '姓名', '品項', '數量', '經手人', '備註', '登記時間'];
-    const rows = recordList().map(r => [r.date, r.stuId, r.stuName, r.itemName, r.qty, r.by, r.note, r.ts]);
+    const head = ['發放日期', '姓名', '品項', '數量', '經手人', '備註', '登記時間'];
+    const rows = recordList().map(r => [r.date, r.stuName, r.itemName, r.qty, r.by, r.note, r.ts]);
     const esc = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const csv = '\ufeff' + [head, ...rows].map(r => r.map(esc).join(',')).join('\r\n');
     const a = el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: `領用紀錄_${today()}.csv` });
@@ -919,9 +919,9 @@
     const box = $('print'); box.textContent = '';
     box.append(el('h1', null, `${item.name} 領取簽收表`),
       el('p', null, `人數：${DB.students.length}　列印日期：${today()}`),
-      el('table', null, el('tr', null, ['#', '學號', '姓名', '領取日期', '數量', '簽名'].map(h => el('th', null, h))),
+      el('table', null, el('tr', null, ['#', '姓名', '領取日期', '數量', '簽名'].map(h => el('th', null, h))),
         DB.students.map((s, k) => { const recs = recvOf(s.id, item.id);
-          return el('tr', null, el('td', null, k + 1), el('td', null, s.id), el('td', null, s.name),
+          return el('tr', null, el('td', null, k + 1), el('td', null, s.name),
             el('td', null, recs.map(r => r.date).join('、')), el('td', null, recs.reduce((a, r) => a + r.qty, 0) || ''), el('td', { class: 'sign' }, '')); })));
     window.print();
   };

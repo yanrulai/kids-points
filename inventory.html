@@ -147,6 +147,8 @@
   .qr { background:#fff; padding:8px; width:min(260px, 80vw); margin:14px auto 4px; border-radius:12px; border:1.5px solid var(--line); }
   .qr svg { display:block; width:100%; height:auto; }
   button:disabled { opacity:.55; }
+  .lblRow { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .linkBtn { border:0; background:var(--pink-soft); color:var(--pink); font-size:13.5px; font-weight:700; padding:5px 10px; border-radius:20px; }
   .steps { margin:8px 0 0; padding-left:22px; line-height:1.8; font-size:15px; }
 
   .overlay { position:fixed; inset:0; background:rgba(74,59,61,.4); display:none; align-items:flex-end; justify-content:center; z-index:20; }
@@ -208,7 +210,7 @@
       </div>
       <div class="grid2 stack">
         <div><label>日期</label><input id="rDate" type="date"></div>
-        <div><label>品項</label><select id="rItem"></select></div>
+        <div><label class="lblRow">品項<button type="button" class="linkBtn" id="rNewItem">＋ 新增品項</button></label><select id="rItem"></select></div>
       </div>
       <div id="rStockInfo" class="hint"></div>
       <div class="grid2">
@@ -576,7 +578,7 @@
     renderAll();
   });
 
-  function itemOptions(sel, selected, includeHidden) {
+  function itemOptions(sel, selected, includeHidden, withNew) {
     const items = db.items.filter(i => includeHidden || !i.hidden || i.id === selected);
     const groups = new Map();
     for (const it of items) { const g = it.group || ''; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(it); }
@@ -585,6 +587,7 @@
       const opts = arr.map(it => `<option value="${it.id}"${it.id === selected ? ' selected' : ''}>${esc(g ? it.name + '（' + g + '）' : it.name)}</option>`).join('');
       h += g ? `<optgroup label="${esc(g)}">${opts}</optgroup>` : opts;
     }
+    if (withNew) h += '<option value="__new">＋ 新增其他品項…</option>';
     sel.innerHTML = h || '<option value="">（請先到「品項」新增）</option>';
   }
 
@@ -598,7 +601,17 @@
     $('recType').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     fillDefaultPrice(); updateRecForm();
   });
-  $('rItem').addEventListener('change', () => { fillDefaultPrice(); updateRecForm(); });
+  // 記帳時隨時新增品項：新增好會自動選取
+  let recPrevItem = '';
+  $('rItem').addEventListener('focus', () => { if ($('rItem').value !== '__new') recPrevItem = $('rItem').value; });
+  $('rItem').addEventListener('change', () => {
+    if ($('rItem').value === '__new') return openNewItemFromRec();
+    recPrevItem = $('rItem').value; fillDefaultPrice(); updateRecForm();
+  });
+  $('rNewItem').onclick = () => { recPrevItem = $('rItem').value; openNewItemFromRec(); };
+  function openNewItemFromRec() {
+    openItem(null, true);
+  }
   $('rMinus').onclick = () => { $('rQty').value = Math.max(1, (+$('rQty').value || 1) - 1); updateRecForm(); };
   $('rPlus').onclick = () => { $('rQty').value = (+$('rQty').value || 0) + 1; updateRecForm(); };
   ['rQty', 'rPrice', 'rDisc', 'rDate'].forEach(id => $(id).addEventListener('input', updateRecForm));
@@ -668,7 +681,7 @@
   }
   function renderRec() {
     const cur = $('rItem').value;
-    itemOptions($('rItem'), cur || (db.items.find(i => !i.hidden) || {}).id);
+    itemOptions($('rItem'), cur && cur !== '__new' ? cur : (db.items.find(i => !i.hidden) || {}).id, false, true);
     if (!cur) fillDefaultPrice();
     updateRecForm();
     const ym = $('recMonth').value;
@@ -872,9 +885,10 @@
   }
   $('itemList').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) openItem(itemById(li.dataset.id)); });
   $('itemAdd').onclick = () => openItem(null);
-  function openItem(it) {
-    editItem = it;
-    $('iTitle').textContent = it ? '修改品項' : '新增品項';
+  let itemFromRec = false;
+  function openItem(it, fromRec) {
+    editItem = it; itemFromRec = !!fromRec;
+    $('iTitle').textContent = it ? '修改品項' : fromRec ? '新增品項（存好會自動選取）' : '新增品項';
     $('iGroup').value = it ? it.group || '' : ''; $('iName').value = it ? it.name : '';
     $('iCost').value = it ? it.cost ?? '' : ''; $('iPrice').value = it ? it.price ?? '' : '';
     $('iUnit').value = it ? it.unit || '' : ''; $('iPackName').value = it ? it.packName || '' : ''; $('iPackSize').value = it && it.packSize ? it.packSize : '';
@@ -883,7 +897,11 @@
     $('itemDlg').classList.add('show');
     setTimeout(() => $(it ? 'iCost' : 'iName').focus(), 50);
   }
-  $('iCancel').onclick = () => $('itemDlg').classList.remove('show');
+  $('iCancel').onclick = () => {
+    $('itemDlg').classList.remove('show');
+    if (itemFromRec && $('rItem').value === '__new') { $('rItem').value = recPrevItem; if ($('rItem').value === '__new' || !$('rItem').value) renderRec(); }
+    itemFromRec = false;
+  };
   $('iSave').onclick = async () => {
     const name = $('iName').value.trim();
     if (!name) return toast('請輸入品名', true);
@@ -892,7 +910,13 @@
     const v = { group, name, cost: +$('iCost').value || 0, price: +$('iPrice').value || 0, unit: $('iUnit').value.trim(),
       packName: $('iPackName').value.trim(), packSize: Math.floor(+$('iPackSize').value || 0), hidden: $('iHidden').checked };
     const it = Object.assign({ id: editItem ? editItem.id : newId('i') }, v);
-    if (await commit([{ op:'upsertItems', items:[it] }], '已儲存品項')) $('itemDlg').classList.remove('show');
+    if (!await commit([{ op:'upsertItems', items:[it] }], editItem ? '已儲存品項' : `已新增品項：${itemLabel(it)}`)) return;
+    $('itemDlg').classList.remove('show');
+    if (itemFromRec) {
+      itemFromRec = false;
+      itemOptions($('rItem'), it.id, false, true); recPrevItem = it.id;
+      fillDefaultPrice(); updateRecForm();
+    }
   };
   $('iDel').onclick = async () => {
     const used = db.txns.filter(t => t.itemId === editItem.id).length;

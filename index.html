@@ -51,6 +51,13 @@
                          border-radius:10px; padding:12px 14px; margin-top:6px; font-size:19px; color:var(--text); }
   ul.results li button b { color:var(--blue); }
   ul.results .none { color:var(--muted); text-align:center; padding:8px 0; }
+  .quick { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-bottom:12px; }
+  .quick button { font-family:inherit; border:0; border-radius:16px; padding:16px 4px; background:#fff; color:var(--blue);
+                  box-shadow:0 2px 0 #c9d6ea, 0 1px 3px rgba(0,0,0,.08); font-size:26px; font-weight:800; line-height:1.1;
+                  touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+  .quick button small { display:block; font-size:14px; font-weight:600; color:var(--muted); }
+  .quick button:active { transform:translateY(2px); box-shadow:0 0 0 #c9d6ea; background:#eaf2ff; }
+  .quick button:disabled { color:#b6bec8; box-shadow:none; background:#f0f2f5; }
   ul.cart li button { width:34px; height:34px; border-radius:50%; border:0; background:#e7ecf3; font-size:20px; line-height:1; }
   .empty { color:var(--muted); text-align:center; padding:10px 0; }
   .sum { display:grid; grid-template-columns:1fr auto; gap:4px 10px; font-size:17px; margin-top:10px; }
@@ -116,7 +123,8 @@
       <div><div class="name" id="kidName"></div><div class="id" id="kidId"></div></div>
       <div class="pts" id="kidPtsBox"><small>目前點數</small><b id="kidPts"></b></div>
     </div>
-    <div class="hint" style="padding-top:4px">② 逐一掃描<b>點數</b> QR Code</div>
+    <div class="hint" style="padding-top:4px">② 掃描<b>點數</b> QR Code，或直接按下面的按鈕</div>
+    <div class="quick" id="quick"></div>
     <div class="card">
       <ul class="cart" id="cart"></ul>
       <div class="empty" id="cartEmpty">尚未掃描點數</div>
@@ -153,6 +161,8 @@
     <input id="cfgDev" placeholder="例如：櫃台1">
     <label>點數 QR Code 連續掃描間隔（秒）：對著鏡頭時每隔幾秒再算一次</label>
     <input id="cfgRepeat" type="number" inputmode="decimal" min="0.5" max="5" step="0.5" placeholder="1">
+    <label>快速點數按鈕（用逗號分開，最多 12 個）</label>
+    <input id="cfgQuick" placeholder="10, 20, 30, 50, 100, 200">
     <div class="actions">
       <button class="btn-cancel" id="cfgClose">關閉</button>
       <button class="btn-pay" id="cfgSave">儲存並測試</button>
@@ -179,7 +189,8 @@
   const CFG_KEY = 'kidsPointsCfg';
 
   /* ---------- 設定 ---------- */
-  let cfg = { api: '', pin: '', device: '', repeat: 1 };
+  const DEFAULT_QUICK = [10, 20, 30, 50, 100, 200];
+  let cfg = { api: '', pin: '', device: '', repeat: 1, quick: DEFAULT_QUICK };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) {}
   // 支援用網址帶入設定：index.html#api=...&pin=...&device=...
   if (location.hash.length > 1) {
@@ -194,7 +205,7 @@
   $('devName').textContent = cfg.device;
 
   function openSettings() {
-    $('cfgApi').value = cfg.api; $('cfgPin').value = cfg.pin; $('cfgDev').value = cfg.device; $('cfgRepeat').value = cfg.repeat; $('cfgMsg').textContent = '';
+    $('cfgApi').value = cfg.api; $('cfgPin').value = cfg.pin; $('cfgDev').value = cfg.device; $('cfgRepeat').value = cfg.repeat; $('cfgQuick').value = quickList().join(', '); $('cfgMsg').textContent = '';
     $('settings').classList.add('show');
   }
   $('btnSettings').onclick = openSettings;
@@ -202,6 +213,8 @@
   $('cfgSave').onclick = async () => {
     cfg.api = $('cfgApi').value.trim(); cfg.pin = $('cfgPin').value.trim(); cfg.device = $('cfgDev').value.trim() || cfg.device;
     cfg.repeat = Math.min(5, Math.max(0.5, Number($('cfgRepeat').value) || 1));
+    cfg.quick = parseQuick($('cfgQuick').value);
+    render();
     localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
     $('devName').textContent = cfg.device;
     $('cfgMsg').textContent = '測試連線中…';
@@ -283,6 +296,34 @@
   function newTx() { return cfg.device.replace(/\W/g, '') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
   function total() { return cart.reduce((s, c) => s + ptsOf(c.id) * c.qty, 0); }
 
+  /* ---------- 快速點數按鈕（像手搖飲店點餐） ---------- */
+  function parseQuick(text) {
+    const vals = String(text || '').split(/[^\d]+/).map(Number).filter(n => n >= 1 && n <= MAX_PTS);
+    return [...new Set(vals)].slice(0, 12);
+  }
+  function quickList() {
+    const q = Array.isArray(cfg.quick) ? cfg.quick.filter(n => n >= 1 && n <= MAX_PTS) : [];
+    return q.length ? q : DEFAULT_QUICK;
+  }
+  function renderQuick() {
+    const box = $('quick');
+    const vals = quickList();
+    if (box.dataset.vals !== vals.join(',')) {
+      box.textContent = '';
+      vals.forEach(v => {
+        const b = document.createElement('button');
+        b.dataset.pts = v;
+        b.textContent = v;
+        const sm = document.createElement('small'); sm.textContent = '點'; b.appendChild(sm);
+        b.onclick = () => addPts('PT' + v);
+        box.appendChild(b);
+      });
+      box.dataset.vals = vals.join(',');
+    }
+    const left = kid ? kid.points - total() : 0;
+    box.querySelectorAll('button').forEach(b => { b.disabled = locked || busy || Number(b.dataset.pts) > left; });
+  }
+
   function render() {
     $('stepKid').hidden = !!kid;
     $('stepCart').hidden = !kid;
@@ -309,6 +350,7 @@
     $('sumLeft').classList.toggle('neg', left < 0);
     $('btnPay').disabled = !cart.length || left < 0 || busy;
     $('btnPay').textContent = locked ? '重試結帳' : (left < 0 ? '點數不足' : '結帳');
+    renderQuick();
   }
 
   function lockedMsg() { beep(false); toast('上一次結帳結果不確定，請先按「重試結帳」或「取消」', true); }

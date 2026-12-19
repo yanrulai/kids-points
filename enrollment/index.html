@@ -156,7 +156,6 @@
         <label>品項<select id="isItem"></select></label>
         <label>發放日期<input id="isDate" type="date"></label>
         <label>每人數量<input id="isQty" type="number" inputmode="numeric" min="1" value="1"></label>
-        <label>經手人<input id="isBy" autocomplete="off"></label>
         <label>備註<input id="isNote" autocomplete="off" placeholder="選填"></label>
       </div>
       <p class="muted" id="isStock" style="margin:10px 0 0"></p>
@@ -199,7 +198,6 @@
         <label>品項<select id="inItem"></select></label>
         <label>日期<input id="inDate" type="date"></label>
         <label>數量（負數＝報廢／調整）<input id="inQty" type="number" inputmode="numeric"></label>
-        <label>經手人<input id="inBy" autocomplete="off"></label>
         <label>備註<input id="inNote" autocomplete="off" placeholder="例如：廠商、批號"></label>
       </div>
       <div class="row" style="justify-content:flex-end"><button class="btn primary" id="inGo" style="flex:none">登記入庫</button></div>
@@ -215,7 +213,7 @@
         <label>品項<select id="rcItem"></select></label>
         <label>從<input id="rcFrom" type="date"></label>
         <label>到<input id="rcTo" type="date"></label>
-        <label>搜尋<input id="rcQ" type="search" placeholder="姓名、經手人、備註" autocomplete="off"></label>
+        <label>搜尋<input id="rcQ" type="search" placeholder="姓名、備註" autocomplete="off"></label>
       </div>
     </div>
     <div class="bar">
@@ -305,7 +303,6 @@
     <label>Apps Script 網址（空白＝試用模式，資料只存在這台裝置）</label>
     <input id="cfgApi" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
     <label>密碼</label><input id="cfgPin" type="password" autocomplete="off">
-    <label>經手人（預設會填在發放和入庫）</label><input id="cfgBy" autocomplete="off" placeholder="例如：王老師">
     <div class="msg" id="cfgMsg" style="color:var(--text)"></div>
     <div class="row">
       <button class="btn" data-close>關閉</button>
@@ -582,7 +579,7 @@
     const date = $('grDate').value || today();
     if (!confirm(`登記「${s.name}」領取「${item.name}」？\n日期：${date}（庫存 ${stock.get(item.id)}）`)) return;
     try {
-      const r = await run('issue', { stuIds: [s.id], itemId: item.id, date, qty: 1, by: cfg.by, note: '' });
+      const r = await run('issue', { stuIds: [s.id], itemId: item.id, date, qty: 1, note: '' });
       if (r) toast(r.added ? `✅ ${s.name}：${item.name} ${md(date)}` : `${s.name} 已經領過 ${item.name}`);
     } catch (e) { toast(e.message, true); }
   }
@@ -639,7 +636,7 @@
     if (errs.length) { $('riMsg').textContent = '請先修正：\n' + errs.join('\n'); return; }
     if (!rows.length) { $('riMsg').textContent = '請先貼上紀錄'; return; }
     try {
-      const r = await run('importRecords', { rows, by: cfg.by }); if (!r) return;
+      const r = await run('importRecords', { rows }); if (!r) return;
       closeDlg('dlgRecImport');
       toast(`✅ 匯入 ${r.added} 筆` + (r.newStudents.length ? `\n新增學生 ${r.newStudents.length} 位` : '') + (r.skipped.length ? `\n重複略過 ${r.skipped.length} 筆` : ''));
       const neg = DB.items.filter(i => stock.get(i.id) < 0).map(i => i.name);
@@ -666,7 +663,6 @@
   /* ---------- 發放 ---------- */
   const selected = new Set();
   $('isDate').value = today();
-  $('isBy').value = cfg.by || '';
   ['isItem', 'isHide'].forEach(id => $(id).addEventListener('change', () => { if (id !== 'isHide') selected.clear(); renderIssue(); }));
   $('isQ').addEventListener('input', renderIssue);
   $('isQty').addEventListener('input', renderIssueInfo);
@@ -724,9 +720,8 @@
     if (!$('isDate').value) { toast('請選擇發放日期', true); return; }
     const names = [...selected].map(id => stuById.get(id)).filter(Boolean).map(s => s.name);
     if (!confirm(`發放「${item.name}」每人 ${qty} 份給 ${names.length} 位學生？\n日期：${$('isDate').value}\n\n${names.slice(0, 30).join('、')}${names.length > 30 ? ` …等 ${names.length} 人` : ''}`)) return;
-    cfg.by = $('isBy').value.trim(); saveCfg();
     try {
-      const r = await run('issue', { stuIds: [...selected], itemId: item.id, date: $('isDate').value, qty, by: cfg.by, note: $('isNote').value.trim() });
+      const r = await run('issue', { stuIds: [...selected], itemId: item.id, date: $('isDate').value, qty, note: $('isNote').value.trim() });
       if (!r) return;
       selected.clear(); renderIssue();
       toast(`✅ 已發放「${r.itemName}」給 ${r.added} 位` + (r.skipped && r.skipped.length ? `\n已領過、略過：${r.skipped.join('、')}` : ''));
@@ -764,7 +759,7 @@
       box.append(el('label', null, '領用紀錄'));
       if (!recs.length) box.append(el('div', { class: 'muted' }, '還沒有領過任何物品'));
       else box.append(el('ul', { class: 'list', style: 'box-shadow:none;border:1px solid var(--line)' }, recs.map(r =>
-        el('li', null, el('div', { class: 'grow' }, el('div', null, `${r.itemName} × ${r.qty}`), el('div', { class: 'meta' }, [r.date, r.by, r.note].filter(Boolean).join('・'))),
+        el('li', null, el('div', { class: 'grow' }, el('div', null, `${r.itemName} × ${r.qty}`), el('div', { class: 'meta' }, [r.date, r.note].filter(Boolean).join('・'))),
           el('button', { class: 'btn small red', onclick: () => delRecord(r, () => openStudent(stuById.get(s.id))) }, '刪除')))));
     }
     openDlg('dlgStu');
@@ -824,7 +819,6 @@
 
   /* ---------- 庫存 ---------- */
   $('inDate').value = today();
-  $('inBy').value = cfg.by || '';
   function renderStock() {
     const t = $('itTable'); t.textContent = '';
     t.append(el('tr', null, ['名稱', '類別', '限領一次'].map(h => el('th', null, h)), ['入庫', '已發', '庫存'].map(h => el('th', { class: 'num' }, h)), el('th', null, '')));
@@ -835,19 +829,18 @@
     if (!DB.items.length) t.append(el('tr', null, el('td', { class: 'empty', colspan: 7 }, '還沒有品項，按「＋ 新增品項」')));
 
     const it = $('inTable'); it.textContent = '';
-    it.append(el('tr', null, ['日期', '品項'].map(h => el('th', null, h)), el('th', { class: 'num' }, '數量'), ['經手人', '備註', ''].map(h => el('th', null, h))));
+    it.append(el('tr', null, ['日期', '品項'].map(h => el('th', null, h)), el('th', { class: 'num' }, '數量'), ['備註', ''].map(h => el('th', null, h))));
     const ins = DB.ins.slice().sort((a, b) => cmp(b.date, a.date) || cmp(b.ts, a.ts));
     ins.forEach(r => it.append(el('tr', null, el('td', null, r.date), el('td', null, r.itemName), el('td', { class: 'num' + (r.qty < 0 ? ' none' : '') }, r.qty),
-      el('td', null, r.by), el('td', null, r.note), el('td', null, el('button', { class: 'btn small red', onclick: () => delRecord(r) }, '刪除')))));
-    if (!ins.length) it.append(el('tr', null, el('td', { class: 'empty', colspan: 6 }, '還沒有入庫紀錄')));
+      el('td', null, r.note), el('td', null, el('button', { class: 'btn small red', onclick: () => delRecord(r) }, '刪除')))));
+    if (!ins.length) it.append(el('tr', null, el('td', { class: 'empty', colspan: 5 }, '還沒有入庫紀錄')));
   }
   $('inGo').onclick = async () => {
     const qty = parseInt($('inQty').value, 10);
     if (!$('inItem').value) { toast('請先新增品項', true); return; }
     if (!qty) { toast('請輸入數量', true); return; }
-    cfg.by = $('inBy').value.trim(); saveCfg(); $('isBy').value = cfg.by;
     try {
-      const r = await run('stockIn', { itemId: $('inItem').value, date: $('inDate').value, qty, by: cfg.by, note: $('inNote').value.trim() });
+      const r = await run('stockIn', { itemId: $('inItem').value, date: $('inDate').value, qty, note: $('inNote').value.trim() });
       if (!r) return;
       $('inQty').value = ''; $('inNote').value = '';
       toast(`✅ 已登記，「${itemById.get($('inItem').value).name}」庫存 ${stock.get($('inItem').value)}`);
@@ -890,23 +883,23 @@
     const item = $('rcItem').value, from = $('rcFrom').value, to = $('rcTo').value, q = $('rcQ').value.trim().toUpperCase();
     return DB.outs.filter(r => (!item || r.itemId === item)
       && (!from || r.date >= from) && (!to || r.date <= to)
-      && (!q || [r.stuName, r.by, r.note].some(x => String(x || '').toUpperCase().includes(q))))
+      && (!q || [r.stuName, r.note].some(x => String(x || '').toUpperCase().includes(q))))
       .sort((a, b) => cmp(b.date, a.date) || cmp(a.stuName, b.stuName));
   }
   function renderRecords() {
     const list = recordList();
     const t = $('rcTable'); t.textContent = '';
-    t.append(el('tr', null, ['發放日期', '姓名', '品項'].map(h => el('th', null, h)), el('th', { class: 'num' }, '數量'), ['經手人', '備註', ''].map(h => el('th', null, h))));
+    t.append(el('tr', null, ['發放日期', '姓名', '品項'].map(h => el('th', null, h)), el('th', { class: 'num' }, '數量'), ['備註', ''].map(h => el('th', null, h))));
     list.slice(0, 500).forEach(r => t.append(el('tr', null, el('td', null, r.date), el('td', null, r.stuName),
-      el('td', null, r.itemName), el('td', { class: 'num' }, r.qty), el('td', null, r.by), el('td', null, r.note),
+      el('td', null, r.itemName), el('td', { class: 'num' }, r.qty), el('td', null, r.note),
       el('td', null, el('button', { class: 'btn small red', onclick: () => delRecord(r) }, '刪除')))));
-    if (!list.length) t.append(el('tr', null, el('td', { class: 'empty', colspan: 7 }, '沒有紀錄')));
+    if (!list.length) t.append(el('tr', null, el('td', { class: 'empty', colspan: 6 }, '沒有紀錄')));
     const total = list.reduce((s, r) => s + r.qty, 0);
     $('rcSummary').textContent = `共 ${list.length} 筆，${total} 份` + (list.length > 500 ? '（畫面只顯示前 500 筆，匯出 CSV 可看全部）' : '');
   }
   $('rcCsv').onclick = () => {
-    const head = ['發放日期', '姓名', '品項', '數量', '經手人', '備註', '登記時間'];
-    const rows = recordList().map(r => [r.date, r.stuName, r.itemName, r.qty, r.by, r.note, r.ts]);
+    const head = ['發放日期', '姓名', '品項', '數量', '備註', '登記時間'];
+    const rows = recordList().map(r => [r.date, r.stuName, r.itemName, r.qty, r.note, r.ts]);
     const esc = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const csv = '\ufeff' + [head, ...rows].map(r => r.map(esc).join(',')).join('\r\n');
     const a = el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: `領用紀錄_${today()}.csv` });
@@ -932,13 +925,13 @@
     $('cfgDemoRow').style.display = cfg.api ? 'none' : '';
   }
   $('btnCfg').onclick = () => {
-    $('cfgApi').value = cfg.api; $('cfgPin').value = cfg.pin; $('cfgBy').value = cfg.by;
+    $('cfgApi').value = cfg.api; $('cfgPin').value = cfg.pin;
     $('cfgMsg').textContent = cfg.api ? '' : '目前是試用模式：資料只存在這台裝置的瀏覽器。正式使用請依照 README 建立 Google 試算表，再把網址貼在這裡。';
     updateMode(); openDlg('dlgCfg');
   };
   $('cfgSave').onclick = async () => {
-    cfg.api = $('cfgApi').value.trim(); cfg.pin = $('cfgPin').value.trim(); cfg.by = $('cfgBy').value.trim();
-    saveCfg(); updateMode(); $('isBy').value = cfg.by; $('inBy').value = cfg.by;
+    cfg.api = $('cfgApi').value.trim(); cfg.pin = $('cfgPin').value.trim();
+    saveCfg(); updateMode();
     $('cfgMsg').textContent = '連線中…';
     try { await run('data'); $('cfgMsg').textContent = `✅ ${cfg.api ? '連線成功' : '試用模式'}：${DB.students.length} 位學生、${DB.items.length} 個品項`; }
     catch (e) { $('cfgMsg').textContent = '❌ ' + e.message; }

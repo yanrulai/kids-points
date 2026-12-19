@@ -149,6 +149,7 @@
   button:disabled { opacity:.55; }
   .lblRow { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .linkBtn { border:0; background:var(--pink-soft); color:var(--pink); font-size:13.5px; font-weight:700; padding:5px 10px; border-radius:20px; }
+  .warnBox { background:#fbf1ea; border:1.5px solid #ecd0bd; color:#7a4a3a; border-radius:14px; padding:10px 14px; margin:10px 0 14px; font-size:14.5px; line-height:1.6; }
   .steps { margin:8px 0 0; padding-left:22px; line-height:1.8; font-size:15px; }
 
   .overlay { position:fixed; inset:0; background:rgba(74,59,61,.4); display:none; align-items:flex-end; justify-content:center; z-index:20; }
@@ -213,6 +214,7 @@
         <div><label class="lblRow">品項<button type="button" class="linkBtn" id="rNewItem">＋ 新增品項</button></label><select id="rItem"></select></div>
       </div>
       <div id="rStockInfo" class="hint"></div>
+      <div id="rOpenHint" class="warnBox" style="display:none">「期初存貨」只在<b>第一次開始用系統</b>時登記。之後每個月的期初會<b>自動帶入上個月的期末</b>，不用再登記，否則庫存會變成兩倍。</div>
       <div class="grid2">
         <div>
           <label id="rQtyLbl">數量</label>
@@ -264,6 +266,7 @@
         <button class="btn small primary" id="repPrint">🖨 列印</button>
       </div>
     </div>
+    <div id="repWarn"></div>
     <div class="kpi" id="repKpi"></div>
     <div class="narrow-only" id="repCards"></div>
     <div class="card scroll wide-only" id="repTable"></div>
@@ -622,6 +625,7 @@
     $('rPrice').value = recType === 'sale' ? (it.price ?? '') : recType === 'use' ? 0 : (it.cost ?? '');
   }
   function updateRecForm() {
+    $('rOpenHint').style.display = recType === 'open' ? '' : 'none';
     const it = itemById($('rItem').value);
     const isIn = recType === 'in' || recType === 'open';
     $('rPrice').disabled = recType === 'use';
@@ -657,6 +661,8 @@
     const qty = Math.floor(+$('rQty').value || 0);
     if (qty <= 0) return toast('數量要大於 0', true);
     if (!$('rDate').value) return toast('請選日期', true);
+    if (recType === 'open' && db.txns.some(t => t.itemId === it.id && t.date < $('rDate').value) &&
+      !confirm(`「${itemLabel(it)}」之前已經有紀錄，系統會自動把上個月的期末帶到這個月的期初。\n再登記期初存貨，庫存會重複計算。\n\n確定還要登記嗎？`)) return;
     const tx = { id:newId('t'), n:newN(), date:$('rDate').value, type:recType, itemId:it.id, qty,
       price: recType === 'use' ? 0 : (+$('rPrice').value || 0), disc: recType === 'use' ? 0 : (+$('rDisc').value || 0),
       note:$('rNote').value.trim() };
@@ -838,9 +844,23 @@
     }
     return h || '<div class="card empty">這個月沒有資料</div>';
   }
+  // 重複的期初存貨：同一品項在這筆之前已經有紀錄（期初應該由上個月自動帶入）
+  const dupOpens = () => db.txns.filter(t => t.type === 'open' && db.txns.some(x => x.itemId === t.itemId && x.date < t.date));
+  function renderRepWarn(ym) {
+    const list = dupOpens().filter(t => t.date.startsWith(ym));
+    $('repWarn').innerHTML = list.length ? `<div class="warnBox">
+      ⚠️ 這個月有 <b>${list.length}</b> 筆「期初存貨」紀錄，但這些品項之前已經有紀錄了，系統已經自動把上個月期末帶進來，所以期初被<b>重複計算</b>：
+      <div style="margin:6px 0">${list.map(t => esc(itemLabel(itemById(t.itemId)) + ' ' + qtyText(itemById(t.itemId), t.qty))).join('、')}</div>
+      <button class="btn small primary" id="fixDup" type="button">刪除這 ${list.length} 筆重複的期初存貨</button></div>` : '';
+    if (list.length) $('fixDup').onclick = () => {
+      if (!confirm(`要刪除 ${rocYM(ym)} 這 ${list.length} 筆重複的期初存貨嗎？\n刪除後，期初會等於上個月的期末。`)) return;
+      commit(list.map(t => ({ op:'deleteTxn', id:t.id })), `已刪除 ${list.length} 筆重複的期初存貨`);
+    };
+  }
   function renderReport() {
     const ym = $('repMonth').value || todayStr().slice(0, 7);
     const rep = buildReport(ym);
+    renderRepWarn(ym);
     $('repKpi').innerHTML = `<div><span>${rocYM(ym)}・進貨</span><b>$${fmt(rep.inAmt)}</b></div>
       <div><span>銷售（售價）</span><b>$${fmt(rep.sale)}</b></div>
       <div><span>銷售成本</span><b>$${fmt(rep.cost)}</b></div>

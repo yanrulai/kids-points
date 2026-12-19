@@ -11,8 +11,8 @@ const PIN = '1234';
 
 // 工作表名稱與欄位（欄位順序請不要改；可以在最右邊自行加欄位）
 const SHEETS = {
-  stu:  { name: '學生',     head: ['學號', '姓名', '入學學年', '備註'],
-          keys: ['id', 'name', 'year', 'note'] },
+  stu:  { name: '學生',     head: ['學號', '姓名', '入學學年', '備註', '名單'],
+          keys: ['id', 'name', 'year', 'note', 'list'] },
   item: { name: '品項',     head: ['品項編號', '名稱', '類別', '每人限領一次', '備註'],
           keys: ['id', 'name', 'type', 'once', 'note'] },
   inn:  { name: '入庫紀錄', head: ['紀錄編號', '日期', '品項編號', '品項名稱', '數量', '經手人', '備註', '登記時間'],
@@ -30,9 +30,9 @@ const READER_LEVELS = ['7A', '6A', '5A', '4A', '3A', '2A', 'J', 'K', 'L', 'M', '
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   makeSheet_(ss, SHEETS.stu, [
-    ['S0001', '王小明', '115', ''],
-    ['S0002', '陳小美', '115', ''],
-    ['S0003', '林大寶', '115', ''],
+    ['S0001', '王小明', '115', '', '書包'],
+    ['S0002', '陳小美', '115', '', '書包'],
+    ['S0003', '林大寶', '115', '', '讀本'],
   ]);
   makeSheet_(ss, SHEETS.item, [['I001', '新生書包', '書包', '是', '']].concat(
     READER_LEVELS.map((lv, i) => ['I' + String(i + 2).padStart(3, '0'), lv, '英文讀本', '是', ''])));
@@ -123,7 +123,12 @@ function table_(k) {
   const def = SHEETS[k];
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(def.name);
   if (!sh) throw new Error('找不到工作表「' + def.name + '」，請先執行 setup');
-  const values = sh.getDataRange().getValues();
+  // 舊版的工作表少了後來新增的欄位（例如「名單」）時，自動補上標題
+  const lastCol = sh.getLastColumn();
+  if (lastCol < def.head.length) {
+    sh.getRange(1, lastCol + 1, 1, def.head.length - lastCol).setValues([def.head.slice(lastCol)]).setFontWeight('bold');
+  }
+  const values = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), def.head.length).getValues();
   const rows = [];
   for (let i = 1; i < values.length; i++) {
     const o = { _row: i + 1 };
@@ -153,12 +158,27 @@ function strip_(rows) {
 }
 
 function data_() {
+  const items = table_('item').rows;
+  const outs = table_('out').rows;
+  const students = table_('stu').rows;
+  students.forEach(s => { s.list = listOf_(s, outs, items); });
   return {
-    students: strip_(table_('stu').rows),
-    items: strip_(table_('item').rows),
+    students: strip_(students),
+    items: strip_(items),
     ins: strip_(table_('inn').rows),
-    outs: strip_(table_('out').rows),
+    outs: strip_(outs),
   };
+}
+
+/** 品項屬於哪一頁：類別是「書包」的在書包頁，其他都在讀本頁 */
+function pageOf_(item) { return item && item.type === '書包' ? '書包' : '讀本'; }
+
+/** 學生在哪一份名單。舊資料沒有填「名單」時，只領過書包的算書包名單，其他算讀本名單。 */
+function listOf_(s, outs, items) {
+  if (s.list === '書包' || s.list === '讀本') return s.list;
+  const byId = new Map(items.map(i => [i.id, i]));
+  const pages = new Set(outs.filter(r => r.stuId === s.id).map(r => pageOf_(byId.get(r.itemId))));
+  return pages.has('書包') && !pages.has('讀本') ? '書包' : '讀本';
 }
 
 function now_() { return Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm:ss'); }
@@ -199,6 +219,7 @@ function cleanStudent_(p) {
     name: text_(p.name, '姓名', 30, true),
     year: text_(p.year, '入學學年', 10, false),
     note: text_(p.note, '備註', 100, false),
+    list: p.list === '書包' ? '書包' : '讀本',
   };
 }
 
@@ -363,7 +384,7 @@ function deleteRecord_(p) {
 
 /**
  * 匯入舊的（紙本）領用紀錄：rows = [{name, item, date, qty}]。
- * 用姓名找學生（找不到就自動新增）；品項用名稱對應。
+ * 用姓名在該品項的名單（書包或讀本）找學生（找不到就自動新增到那份名單）；品項用名稱對應。
  * 同一位學生、同一品項、同一天已經有紀錄的會略過。舊紀錄不檢查庫存，之後請補登入庫。
  */
 function importRecords_(p) {
@@ -373,6 +394,7 @@ function importRecords_(p) {
   const items = table_('item').rows;
   const stuT = table_('stu');
   const out = table_('out');
+  stuT.rows.forEach(s => { s.list = listOf_(s, out.rows, items); });
   const by = text_(p.by, '經手人', 30, false);
   const ts = now_();
 
@@ -382,16 +404,17 @@ function importRecords_(p) {
     const itemName = text_(x.item, '品項', 50, true);
     const item = items.find(r => r.name.toUpperCase() === itemName.toUpperCase());
     if (!item) throw new Error('第 ' + (i + 1) + ' 筆：找不到品項「' + itemName + '」');
-    const same = stuT.rows.filter(r => r.name === name);
-    if (same.length > 1) throw new Error('第 ' + (i + 1) + ' 筆：有 ' + same.length + ' 位叫「' + name + '」，請改用發放頁手動登記');
+    const same = stuT.rows.filter(r => r.name === name && r.list === pageOf_(item));
+    if (same.length > 1) throw new Error('第 ' + (i + 1) + ' 筆：' + pageOf_(item) + '名單有 ' + same.length + ' 位叫「' + name + '」，請在網頁上手動登記');
     return { name: name, item: item, date: date_(x.date), qty: qty_(x.qty || 1, false), note: text_(x.note, '備註', 100, false) };
   });
 
   const newStu = [], add = [], skipped = [];
   prepared.forEach(x => {
-    let s = stuT.rows.find(r => r.name === x.name) || newStu.find(r => r.name === x.name);
+    const page = pageOf_(x.item);
+    let s = stuT.rows.concat(newStu).find(r => r.name === x.name && r.list === page);
     if (!s) {
-      s = { id: nextStudentId_(stuT.rows.concat(newStu)), name: x.name, year: '', note: '' };
+      s = { id: nextStudentId_(stuT.rows.concat(newStu)), name: x.name, year: '', note: '', list: page };
       newStu.push(s);
     }
     const dup = out.rows.concat(add).some(r => r.stuId === s.id && r.itemId === x.item.id && r.date === x.date);

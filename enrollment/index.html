@@ -119,9 +119,8 @@
   </div>
   <nav id="tabs">
     <button data-tab="overview" class="on">總覽</button>
-    <button data-tab="grid">讀本表</button>
-    <button data-tab="issue">發放</button>
-    <button data-tab="students">學生</button>
+    <button data-tab="bag">書包</button>
+    <button data-tab="grid">讀本</button>
     <button data-tab="stock">庫存</button>
     <button data-tab="records">紀錄</button>
   </nav>
@@ -139,6 +138,8 @@
     <div class="bar">
       <select id="grType"></select>
       <input id="grQ" type="search" placeholder="搜尋姓名" autocomplete="off">
+      <button class="btn small primary" data-add="讀本">＋ 新增學生</button>
+      <button class="btn small" data-import="讀本">📋 批次匯入</button>
     </div>
     <div class="bar">
       <label class="muted">登記日期 <input id="grDate" type="date"></label>
@@ -149,13 +150,12 @@
     <p class="muted" id="grNote"></p>
   </section>
 
-  <!-- 發放 -->
-  <section id="tab-issue">
+  <!-- 書包 -->
+  <section id="tab-bag">
     <div class="card">
       <div class="form">
-        <label>品項<select id="isItem"></select></label>
+        <label id="isItemWrap">品項<select id="isItem"></select></label>
         <label>發放日期<input id="isDate" type="date"></label>
-        <label>每人數量<input id="isQty" type="number" inputmode="numeric" min="1" value="1"></label>
         <label>備註<input id="isNote" autocomplete="off" placeholder="選填"></label>
       </div>
       <p class="muted" id="isStock" style="margin:10px 0 0"></p>
@@ -167,25 +167,15 @@
     <div class="bar">
       <button class="btn small" id="isAll">全選未領</button>
       <button class="btn small" id="isNone">全部取消</button>
+      <span class="grow"></span>
+      <button class="btn small primary" data-add="書包">＋ 新增學生</button>
+      <button class="btn small" data-import="書包">📋 批次匯入</button>
     </div>
     <ul class="list" id="isList"></ul>
     <div class="sticky-act">
       <div class="info" id="isInfo"></div>
       <button class="btn primary" id="isGo">確認發放</button>
     </div>
-  </section>
-
-  <!-- 學生 -->
-  <section id="tab-students">
-    <div class="bar">
-      <input id="stQ" type="search" placeholder="搜尋姓名" autocomplete="off">
-    </div>
-    <div class="bar">
-      <button class="btn primary" id="stAdd">＋ 新增學生</button>
-      <button class="btn" id="stImport">📋 批次匯入</button>
-    </div>
-    <p class="muted" id="stSummary"></p>
-    <ul class="list" id="stList"></ul>
   </section>
 
   <!-- 庫存 -->
@@ -246,7 +236,7 @@
 <!-- 批次匯入 -->
 <div class="overlay" id="dlgImport">
   <div class="dialog">
-    <h2>批次匯入學生</h2>
+    <h2 id="imTitle">批次匯入學生</h2>
     <p class="muted" style="margin:0">從 Excel／Google 試算表複製貼上：      <b>姓名</b>，一行一位；也可以用逗號、頓號把好幾個名字放在同一行。<br>
       名單裡已經有的名字會自動略過。</p>
     <label>名單</label><textarea id="imText" rows="9" placeholder="王小明&#10;陳小美&#10;林大寶"></textarea>
@@ -269,6 +259,7 @@
     <label>名稱</label><input id="fiName" autocomplete="off" placeholder="例如：English Reader 2">
     <label>類別</label><input id="fiType" autocomplete="off" list="typeList">
     <datalist id="typeList"><option value="書包"><option value="英文讀本"><option value="制服"><option value="其他"></datalist>
+    <p class="muted" style="margin:4px 0 0">類別填「書包」會出現在書包頁，其他類別會出現在讀本頁。</p>
     <label class="chk"><input type="checkbox" id="fiOnce"> 每人限領一次（重複發放會自動略過）</label>
     <label>備註</label><input id="fiNote" autocomplete="off">
     <div class="msg" id="itMsg"></div>
@@ -367,16 +358,24 @@
   /* ---------- 試用模式：資料存在這台裝置，邏輯和 Code.gs 相同 ---------- */
   const READER_LEVELS = ['7A', '6A', '5A', '4A', '3A', '2A', 'J', 'K', 'L', 'M', 'N', 'O'];
   function demoSeed() {
-    const s = (id, name) => ({ id, name, year: '115', note: '' });
+    const s = (id, name, list) => ({ id, name, year: '115', note: '', list });
     return {
-      students: [s('S0001', '王小明'), s('S0002', '陳小美'), s('S0003', '林大寶'),
-                 s('S0004', '張家豪'), s('S0005', '李欣怡'), s('S0006', '黃柏翰')],
+      students: [s('S0001', '王小明', '書包'), s('S0002', '陳小美', '書包'), s('S0003', '林大寶', '書包'),
+                 s('S0004', '張家豪', '讀本'), s('S0005', '李欣怡', '讀本'), s('S0006', '黃柏翰', '讀本')],
       items: [{ id: 'I001', name: '新生書包', type: '書包', once: true, note: '' },
               ...READER_LEVELS.map((lv, i) => ({ id: 'I' + String(i + 2).padStart(3, '0'), name: lv, type: '英文讀本', once: true, note: '' }))],
       ins: [{ id: 'N1', date: today(), itemId: 'I001', itemName: '新生書包', qty: 50, by: '試用', note: '範例入庫', ts: nowStr() },
             ...READER_LEVELS.map((lv, i) => ({ id: 'N' + (i + 2), date: today(), itemId: 'I' + String(i + 2).padStart(3, '0'), itemName: lv, qty: 20, by: '試用', note: '範例入庫', ts: nowStr() }))],
       outs: [],
     };
+  }
+  /* 品項屬於哪一頁；學生在哪一份名單（舊資料沒有「名單」時，只領過書包的算書包，其他算讀本） */
+  const pageOf = it => it && it.type === '書包' ? '書包' : '讀本';
+  function listOfStudent(st, outs, items) {
+    if (st.list === '書包' || st.list === '讀本') return st.list;
+    const byId = new Map(items.map(i => [i.id, i]));
+    const pages = new Set(outs.filter(r => r.stuId === st.id).map(r => pageOf(byId.get(r.itemId))));
+    return pages.has('書包') && !pages.has('讀本') ? '書包' : '讀本';
   }
   function demoDb() {
     try { const d = JSON.parse(localStorage.getItem(DEMO_KEY)); if (d && d.students) return d; } catch (e) {}
@@ -390,8 +389,10 @@
     const qty = (v, neg) => { const n = Number(v); if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 100000 || (!neg && n < 0)) fail(neg ? '數量必須是不為 0 的整數' : '數量必須是 1 以上的整數'); return n; };
     const nid = pre => pre + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
     const stock = id => db.ins.filter(r => r.itemId === id).reduce((s, r) => s + r.qty, 0) - db.outs.filter(r => r.itemId === id).reduce((s, r) => s + r.qty, 0);
-    const cleanStu = x => ({ name: text(x.name, '姓名', 30, true), year: text(x.year, '入學學年', 10), note: text(x.note, '備註', 100) });
+    const cleanStu = x => ({ name: text(x.name, '姓名', 30, true), year: text(x.year, '入學學年', 10), note: text(x.note, '備註', 100), list: x.list === '書包' ? '書包' : '讀本' });
     const nextSid = rows => { let m = 0; rows.forEach(r => { const k = /^S(\d+)$/.exec(r.id); if (k) m = Math.max(m, +k[1]); }); return 'S' + String(m + 1).padStart(4, '0'); };
+    const pageOfItem = it => it && it.type === '書包' ? '書包' : '讀本';
+    db.students.forEach(st => { st.list = listOfStudent(st, db.outs, db.items); });
     let result = {};
     switch (p.action) {
       case 'data': return { data: db };
@@ -457,14 +458,15 @@
         const prepared = list.map((x, i) => {
           const name = text(x.name, '姓名', 30, true), itemName = text(x.item, '品項', 50, true);
           const it = db.items.find(r => r.name.toUpperCase() === itemName.toUpperCase()) || fail('第 ' + (i + 1) + ' 筆：找不到品項「' + itemName + '」');
-          const same = db.students.filter(r => r.name === name);
-          if (same.length > 1) fail('第 ' + (i + 1) + ' 筆：有 ' + same.length + ' 位叫「' + name + '」，請改用發放頁手動登記');
+          const same = db.students.filter(r => r.name === name && r.list === pageOfItem(it));
+          if (same.length > 1) fail('第 ' + (i + 1) + ' 筆：' + pageOfItem(it) + '名單有 ' + same.length + ' 位叫「' + name + '」，請在網頁上手動登記');
           return { name, it, date: date(x.date), qty: qty(x.qty || 1), note: text(x.note, '備註', 100) };
         });
         const newStu = [], add = [], skipped = [];
         prepared.forEach(x => {
-          let st = db.students.find(r => r.name === x.name) || newStu.find(r => r.name === x.name);
-          if (!st) { st = { id: nextSid(db.students.concat(newStu)), name: x.name, year: '', note: '' }; newStu.push(st); }
+          const page = pageOfItem(x.it);
+          let st = db.students.concat(newStu).find(r => r.name === x.name && r.list === page);
+          if (!st) { st = { id: nextSid(db.students.concat(newStu)), name: x.name, year: '', note: '', list: page }; newStu.push(st); }
           if (db.outs.concat(add).some(r => r.stuId === st.id && r.itemId === x.it.id && r.date === x.date)) { skipped.push(x.name + ' ' + x.it.name); return; }
           add.push({ id: nid('R'), date: x.date, stuId: st.id, stuName: st.name, itemId: x.it.id, itemName: x.it.name, qty: x.qty, by, note: x.note || '匯入舊紀錄', ts });
         });
@@ -509,6 +511,7 @@
   function setData(d) {
     DB = d;
     DB.students.sort((a, b) => cmp(a.id, b.id));
+    DB.students.forEach(st => { st.list = listOfStudent(st, DB.outs, DB.items); });
     stuById = new Map(DB.students.map(s => [s.id, s]));
     itemById = new Map(DB.items.map(i => [i.id, i]));
     inSum = new Map(); outSum = new Map(); got = new Map();
@@ -521,6 +524,7 @@
     stock = new Map(DB.items.map(i => [i.id, (inSum.get(i.id) || 0) - (outSum.get(i.id) || 0)]));
     renderAll();
   }
+  const inList = list => DB.students.filter(st => st.list === list);
   const recvOf = (stuId, itemId) => (got.get(stuId) && got.get(stuId).get(itemId)) || [];
 
   function fillSelect(sel, opts, keep = true) {
@@ -531,13 +535,16 @@
   }
 
   function renderAll() {
-    const types = [...new Set(DB.items.map(i => i.type || '其他'))];
+    const types = [...new Set(DB.items.filter(i => pageOf(i) === '讀本').map(i => i.type || '其他'))];
     if (!$('grType').value && types.includes('英文讀本')) { fillSelect($('grType'), types.map(t => [t, t])); $('grType').value = '英文讀本'; }
     else fillSelect($('grType'), types.map(t => [t, t]));
     const itemOpts = DB.items.map(i => [i.id, i.name]);
-    fillSelect($('isItem'), itemOpts); fillSelect($('inItem'), itemOpts);
+    const bagItems = DB.items.filter(i => pageOf(i) === '書包');
+    fillSelect($('isItem'), bagItems.map(i => [i.id, i.name]));
+    $('isItemWrap').style.display = bagItems.length > 1 ? '' : 'none';
+    fillSelect($('inItem'), itemOpts);
     fillSelect($('rcItem'), [['', '全部品項'], ...itemOpts]);
-    renderOverview(); renderGrid(); renderIssue(); renderStudents(); renderStock(); renderRecords();
+    renderOverview(); renderGrid(); renderIssue(); renderStock(); renderRecords();
   }
 
   /* ---------- 分頁 ---------- */
@@ -556,12 +563,12 @@
   function gridCols() { const t = $('grType').value; return DB.items.filter(i => (i.type || '其他') === t); }
   function gridRows() {
     const q = $('grQ').value.trim();
-    return DB.students.filter(s => (!q || s.name.toUpperCase().includes(q.toUpperCase())));
+    return inList('讀本').filter(s => (!q || s.name.toUpperCase().includes(q.toUpperCase())));
   }
   function renderGrid() {
     const cols = gridCols(), rows = gridRows();
     const t = $('grTable'); t.textContent = '';
-    if (!cols.length) { t.append(el('tr', null, el('td', { class: 'empty' }, '這個類別沒有品項'))); return; }
+    if (!cols.length) { t.append(el('tr', null, el('td', { class: 'empty' }, '還沒有讀本品項，請到「庫存」新增'))); return; }
     t.append(el('tr', null, el('th', null, '姓名'), cols.map(i => el('th', { title: `庫存 ${stock.get(i.id)}` }, i.name))));
     rows.forEach(s => t.append(el('tr', null,
       el('td', { title: s.note || '', onclick: () => openStudent(s), style: 'cursor:pointer' }, s.name),
@@ -572,7 +579,7 @@
         td.onclick = () => recs.length ? delRecord(recs[recs.length - 1]) : quickIssue(s, i);
         return td;
       }))));
-    if (!rows.length) t.append(el('tr', null, el('td', { class: 'empty', colspan: cols.length + 1 }, DB.students.length ? '沒有符合的學生' : '還沒有學生')));
+    if (!rows.length) t.append(el('tr', null, el('td', { class: 'empty', colspan: cols.length + 1 }, inList('讀本').length ? '沒有符合的學生' : '讀本名單還沒有學生，按「＋ 新增學生」或「📋 批次匯入」')));
     $('grNote').textContent = cols.map(i => `${i.name} 剩 ${stock.get(i.id)}`).join('　');
   }
   async function quickIssue(s, item) {
@@ -586,7 +593,7 @@
   $('grPrint').onclick = () => {
     const cols = gridCols(), rows = gridRows();
     const box = $('print'); box.textContent = '';
-    box.append(el('h1', { style: 'text-align:center' }, `${$('grType').value}領用`),
+    box.append(el('h1', { style: 'text-align:center' }, `${$('grType').value || '讀本'}領用`),
       el('p', null, `列印日期：${today()}`),
       el('table', { class: 'paper' }, el('tr', null, el('th', null, '姓名'), cols.map(i => el('th', null, i.name))),
         rows.map(s => el('tr', null, el('td', null, s.name), cols.map(i => el('td', null, recvOf(s.id, i.id).map(r => md(r.date)).join(' '))))),
@@ -626,8 +633,12 @@
   }
   $('riText').addEventListener('input', () => {
     const { rows, errs } = parseRecImport();
-    const newNames = [...new Set(rows.map(r => r.name))].filter(n => !DB.students.some(s => s.name === n));
-    $('riPreview').textContent = rows.length ? `可匯入 ${rows.length} 筆` + (newNames.length ? `，會新增學生：${newNames.join('、')}` : '') : '';
+    const byName = new Map(DB.items.map(i => [i.name.toUpperCase(), i]));
+    const newNames = { '書包': new Set(), '讀本': new Set() };
+    rows.forEach(r => { const page = pageOf(byName.get(r.item.toUpperCase()));
+      if (!DB.students.some(s => s.name === r.name && s.list === page)) newNames[page].add(r.name); });
+    $('riPreview').textContent = rows.length ? `可匯入 ${rows.length} 筆`
+      + ['書包', '讀本'].filter(k => newNames[k].size).map(k => `\n會新增到${k}名單：${[...newNames[k]].join('、')}`).join('') : '';
     $('riMsg').textContent = errs.join('\n');
   });
   $('rcImport').onclick = () => { $('riText').value = ''; $('riPreview').textContent = ''; $('riMsg').textContent = ''; openDlg('dlgRecImport'); };
@@ -647,35 +658,36 @@
   /* ---------- 總覽 ---------- */
   function renderOverview() {
     const g = $('ovItems'); g.textContent = '';
-    g.append(el('div', { class: 'stat', onclick: () => showTab('students') },
-      el('div', { class: 't' }, '學生'), el('div', { class: 'n' }, '新生名單'),
-      el('div', { class: 'big' }, DB.students.length), el('div', { class: 'sub' }, '點一下查看名單')));
+    [['書包', 'bag'], ['讀本', 'grid']].forEach(([list, tab]) => g.append(el('div', { class: 'stat', onclick: () => showTab(tab) },
+      el('div', { class: 't' }, '學生'), el('div', { class: 'n' }, `${list}名單`),
+      el('div', { class: 'big' }, inList(list).length, el('span', { style: 'font-size:14px;font-weight:400' }, ' 人')),
+      el('div', { class: 'sub' }, '點一下查看名單'))));
     DB.items.forEach(i => {
       const st = stock.get(i.id);
-      const people = DB.students.filter(s => recvOf(s.id, i.id).length).length;
-      g.append(el('div', { class: 'stat', onclick: () => { $('isItem').value = i.id; renderIssue(); showTab('issue'); } },
+      const members = inList(pageOf(i));
+      const people = members.filter(s => recvOf(s.id, i.id).length).length;
+      g.append(el('div', { class: 'stat', onclick: () => { if (pageOf(i) === '書包') { $('isItem').value = i.id; renderIssue(); showTab('bag'); } else { $('grType').value = i.type || '其他'; renderGrid(); showTab('grid'); } } },
         el('div', { class: 't' }, i.type || '品項'), el('div', { class: 'n' }, i.name),
         el('div', { class: 'big' + (st <= 0 ? ' low' : '') }, st, el('span', { style: 'font-size:14px;font-weight:400' }, ' 庫存')),
-        el('div', { class: 'sub' }, `入庫 ${inSum.get(i.id) || 0}・已發 ${outSum.get(i.id) || 0}・已領 ${people}/${DB.students.length} 人`)));
+        el('div', { class: 'sub' }, `入庫 ${inSum.get(i.id) || 0}・已發 ${outSum.get(i.id) || 0}・已領 ${people}/${members.length} 人`)));
     });
   }
 
-  /* ---------- 發放 ---------- */
+  /* ---------- 書包（勾選發放） ---------- */
   const selected = new Set();
   $('isDate').value = today();
   ['isItem', 'isHide'].forEach(id => $(id).addEventListener('change', () => { if (id !== 'isHide') selected.clear(); renderIssue(); }));
   $('isQ').addEventListener('input', renderIssue);
-  $('isQty').addEventListener('input', renderIssueInfo);
 
   function issueList() {
     const q = $('isQ').value.trim(), itemId = $('isItem').value;
-    return DB.students.filter(s => (!q || s.name.toUpperCase().includes(q.toUpperCase()))
+    return inList('書包').filter(s => (!q || s.name.toUpperCase().includes(q.toUpperCase()))
       && !($('isHide').checked && recvOf(s.id, itemId).length));
   }
   function renderIssue() {
     const item = itemById.get($('isItem').value);
     const ul = $('isList'); ul.textContent = '';
-    if (!item) { ul.append(el('div', { class: 'empty' }, '請先到「庫存」新增品項')); renderIssueInfo(); return; }
+    if (!item) { ul.append(el('div', { class: 'empty' }, '還沒有書包品項，請到「庫存」新增（類別填「書包」）')); renderIssueInfo(); return; }
     const list = issueList();
     list.forEach(s => {
       const recs = recvOf(s.id, item.id);
@@ -684,26 +696,27 @@
       const cb = el('input', { type: 'checkbox', checked: selected.has(s.id), disabled: locked });
       const li = el('li', { class: 'click' + (locked ? ' dis' : '') }, cb,
         el('div', { class: 'grow' }, el('div', { class: 'nm' }, s.name), s.note ? el('div', { class: 'meta' }, s.note) : ''),
-        recs.length ? el('span', { class: 'tag ok' }, `已領 ${recs.map(r => r.date.slice(5)).join('、')}`) : el('span', { class: 'tag' }, '未領'));
+        recs.length ? el('span', { class: 'tag ok' }, `已領 ${recs.map(r => md(r.date)).join('、')}`) : el('span', { class: 'tag' }, '未領'),
+        el('button', { class: 'btn small', title: '修改或查看紀錄', onclick: e => { e.stopPropagation(); openStudent(s); } }, '✎'));
       li.onclick = e => {
-        if (locked) return;
+        if (locked) { openStudent(s); return; }
         if (e.target !== cb) cb.checked = !cb.checked;
         cb.checked ? selected.add(s.id) : selected.delete(s.id);
         renderIssueInfo();
       };
       ul.append(li);
     });
-    if (!list.length) ul.append(el('div', { class: 'empty' }, DB.students.length ? '沒有符合的學生' : '還沒有學生，請到「學生」新增或匯入'));
+    if (!list.length) ul.append(el('div', { class: 'empty' }, inList('書包').length ? '沒有符合的學生' : '書包名單還沒有學生，按「＋ 新增學生」或「📋 批次匯入」'));
     renderIssueInfo();
   }
   function renderIssueInfo() {
     const item = itemById.get($('isItem').value);
-    const q = Math.max(1, parseInt($('isQty').value, 10) || 1);
+    const q = 1;
     const st = item ? stock.get(item.id) : 0;
     $('isStock').textContent = item ? `「${item.name}」目前庫存 ${st}` + (item.once ? '（每人限領一次）' : '') : '';
     const need = selected.size * q;
     $('isInfo').innerHTML = '';
-    $('isInfo').append(`已選 ${selected.size} 人，共 ${need} 份`, need > st ? el('div', { style: 'color:var(--red)' }, `⚠ 庫存不足（剩 ${st}）`) : '');
+    $('isInfo').append(`已選 ${selected.size} 人`, need > st ? el('div', { style: 'color:var(--red)' }, `⚠ 庫存不足（剩 ${st}）`) : '');
     $('isGo').disabled = !selected.size;
   }
   $('isAll').onclick = () => {
@@ -715,11 +728,10 @@
   $('isGo').onclick = async () => {
     const item = itemById.get($('isItem').value);
     if (!item || !selected.size) return;
-    const qty = parseInt($('isQty').value, 10);
-    if (!(qty >= 1)) { toast('每人數量必須是 1 以上', true); return; }
+    const qty = 1;
     if (!$('isDate').value) { toast('請選擇發放日期', true); return; }
     const names = [...selected].map(id => stuById.get(id)).filter(Boolean).map(s => s.name);
-    if (!confirm(`發放「${item.name}」每人 ${qty} 份給 ${names.length} 位學生？\n日期：${$('isDate').value}\n\n${names.slice(0, 30).join('、')}${names.length > 30 ? ` …等 ${names.length} 人` : ''}`)) return;
+    if (!confirm(`發放「${item.name}」給 ${names.length} 位學生？\n日期：${$('isDate').value}\n\n${names.slice(0, 30).join('、')}${names.length > 30 ? ` …等 ${names.length} 人` : ''}`)) return;
     try {
       const r = await run('issue', { stuIds: [...selected], itemId: item.id, date: $('isDate').value, qty, note: $('isNote').value.trim() });
       if (!r) return;
@@ -728,28 +740,15 @@
     } catch (e) { toast(e.message, true); }
   };
 
-  /* ---------- 學生 ---------- */
-  $('stQ').addEventListener('input', renderStudents);
-  function renderStudents() {
-    const q = $('stQ').value.trim();
-    const list = DB.students.filter(s => (!q || s.name.toUpperCase().includes(q.toUpperCase())));
-    const ul = $('stList'); ul.textContent = '';
-    list.forEach(s => ul.append(el('li', { class: 'click', onclick: () => openStudent(s) },
-      el('div', { class: 'grow' }, el('div', { class: 'nm' }, s.name), el('div', { class: 'meta' }, [s.year && s.year + '學年', s.note].filter(Boolean).join('・'))),
-      el('div', { class: 'tags' }, DB.items.map(i => {
-        const recs = recvOf(s.id, i.id); const n = recs.reduce((a, r) => a + r.qty, 0);
-        return el('span', { class: 'tag' + (n ? ' ok' : '') }, (n ? '✓' : '—') + i.name + (n > 1 ? `×${n}` : ''));
-      })))));
-    if (!list.length) ul.append(el('div', { class: 'empty' }, DB.students.length ? '沒有符合的學生' : '還沒有學生，按「＋ 新增學生」或「批次匯入」'));
-    $('stSummary').textContent = `共 ${DB.students.length} 位學生` + (q ? `，符合 ${list.length} 位` : '') + '。點一下可以修改或查看領用紀錄。';
-  }
-
-  let editingStu = null;
-  function openStudent(s) {
+  /* ---------- 學生（書包、讀本各自的名單） ---------- */
+  let editingStu = null, curList = '讀本';
+  const lastYear = list => { const l = inList(list); return l.length ? l[l.length - 1].year : ''; };
+  function openStudent(s, list) {
     editingStu = s || null;
-    $('stuTitle').textContent = s ? `學生：${s.name}` : '新增學生';
+    curList = s ? s.list : list;
+    $('stuTitle').textContent = s ? `${s.list}名單：${s.name}` : `新增到${list}名單`;
     $('fName').value = s ? s.name : '';
-    $('fYear').value = s ? s.year : (DB.students.length ? DB.students[DB.students.length - 1].year : '');
+    $('fYear').value = s ? s.year : lastYear(list);
     $('fNote').value = s ? s.note : '';
     $('stuMsg').textContent = '';
     $('stuMore').style.display = s ? '' : 'none';
@@ -765,18 +764,18 @@
     openDlg('dlgStu');
     if (!s) setTimeout(() => $('fName').focus(), 50);
   }
-  $('stAdd').onclick = () => openStudent(null);
+  document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openStudent(null, b.dataset.add));
   $('stuSave').onclick = async () => {
-    const p = { name: $('fName').value, year: $('fYear').value, note: $('fNote').value };
+    const p = { name: $('fName').value, year: $('fYear').value, note: $('fNote').value, list: curList };
     if (editingStu) p.origId = editingStu.id;
     if (!p.name.trim()) { $('stuMsg').textContent = '請輸入姓名'; return; }
     if (!editingStu) {
-      const dup = DB.students.find(x => x.name === p.name.trim());
-      if (dup && !confirm(`已經有一位「${dup.name}」，確定還要新增同名的學生嗎？\n（建議在備註寫上能分辨的資訊）`)) return;
+      const dup = inList(curList).find(x => x.name === p.name.trim());
+      if (dup && !confirm(`${curList}名單已經有一位「${dup.name}」，確定還要新增同名的學生嗎？\n（建議在備註寫上能分辨的資訊）`)) return;
     }
     try {
       const r = await run('saveStudent', p); if (!r) return;
-      closeDlg('dlgStu'); toast(editingStu ? '已更新' : `已新增 ${p.name.trim()}`);
+      closeDlg('dlgStu'); toast(editingStu ? '已更新' : `已新增 ${p.name.trim()} 到${curList}名單`);
     } catch (e) { $('stuMsg').textContent = e.message; }
   };
   $('stuDel').onclick = async () => {
@@ -788,11 +787,11 @@
   /* 批次匯入 */
   function parseImport() {
     const year = $('imYear').value.trim();
-    const have = new Set(DB.students.map(s => s.name));
+    const have = new Set(inList(curList).map(s => s.name));
     const names = $('imText').value.split(/\r?\n|\t|,|，|、/).map(x => x.trim())
       .filter(x => x && x !== '姓名' && !/^[A-Za-z]?\d+$/.test(x));
     const rows = [], skipped = [];
-    names.forEach(name => { if (have.has(name)) skipped.push(name); else { have.add(name); rows.push({ name, year }); } });
+    names.forEach(name => { if (have.has(name)) skipped.push(name); else { have.add(name); rows.push({ name, year, list: curList }); } });
     rows.skipped = skipped;
     return rows;
   }
@@ -802,18 +801,20 @@
       + (rows.skipped.length ? `\n已經在名單裡、會略過：${rows.skipped.join('、')}` : '');
   }
   ['imText', 'imYear'].forEach(id => $(id).addEventListener('input', previewImport));
-  $('stImport').onclick = () => {
+  document.querySelectorAll('[data-import]').forEach(b => b.onclick = () => {
+    curList = b.dataset.import;
+    $('imTitle').textContent = `批次匯入${curList}名單`;
     $('imText').value = ''; $('imMsg').textContent = ''; $('imPreview').textContent = '';
-    $('imYear').value = DB.students.length ? DB.students[DB.students.length - 1].year : '';
+    $('imYear').value = lastYear(curList);
     openDlg('dlgImport');
-  };
+  });
   $('imGo').onclick = async () => {
     const rows = parseImport();
     if (!rows.length) { $('imMsg').textContent = rows.skipped.length ? '這些名字都已經在名單裡了' : '請先貼上名單'; return; }
     try {
       const r = await run('importStudents', { rows }); if (!r) return;
       closeDlg('dlgImport');
-      toast(`✅ 匯入 ${r.added} 位` + (rows.skipped.length ? `\n已在名單、略過 ${rows.skipped.length} 位` : ''));
+      toast(`✅ 已匯入 ${r.added} 位到${curList}名單` + (rows.skipped.length ? `\n已在名單、略過 ${rows.skipped.length} 位` : ''));
     } catch (e) { $('imMsg').textContent = e.message; }
   };
 
@@ -911,9 +912,9 @@
     if (!item) { toast('請先在上方選擇一個品項', true); return; }
     const box = $('print'); box.textContent = '';
     box.append(el('h1', null, `${item.name} 領取簽收表`),
-      el('p', null, `人數：${DB.students.length}　列印日期：${today()}`),
+      el('p', null, `${pageOf(item)}名單　人數：${inList(pageOf(item)).length}　列印日期：${today()}`),
       el('table', null, el('tr', null, ['#', '姓名', '領取日期', '數量', '簽名'].map(h => el('th', null, h))),
-        DB.students.map((s, k) => { const recs = recvOf(s.id, item.id);
+        inList(pageOf(item)).map((s, k) => { const recs = recvOf(s.id, item.id);
           return el('tr', null, el('td', null, k + 1), el('td', null, s.name),
             el('td', null, recs.map(r => r.date).join('、')), el('td', null, recs.reduce((a, r) => a + r.qty, 0) || ''), el('td', { class: 'sign' }, '')); })));
     window.print();

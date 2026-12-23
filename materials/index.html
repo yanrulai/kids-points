@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>教材領用管理</title>
+<style>
+  :root { --bg:#f3f4f6; --text:#23282f; --muted:#626b77; --line:#d9dde3; --red:#b3372f; --c:#2464a8; --soft:#e6eff9; }
+  .s0 { --c:#2464a8; --soft:#e6eff9; } /* 數學 藍 */
+  .s1 { --c:#2c7a4b; --soft:#e4f3ea; } /* 國語 綠 */
+  .s2 { --c:#bf5309; --soft:#fdeee0; } /* 英文 橘 */
+  .s3 { --c:#7a4a9e; --soft:#f1e8f7; } /* 運筆 紫 */
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; font-family:-apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; background:var(--bg); color:var(--text); font-size:16px; }
+  button, input { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:3px solid var(--c); outline-offset:2px; }
+  [hidden] { display:none !important; }
+
+  header { background:#fff; border-bottom:1px solid var(--line); padding:calc(10px + env(safe-area-inset-top)) 16px 10px; }
+  header .in { max-width:1200px; margin:0 auto; display:flex; align-items:center; gap:14px; }
+  h1 { font-size:19px; margin:0; flex:1; white-space:nowrap; }
+  #status { border:0; background:none; font-size:14px; color:var(--muted); min-height:40px; white-space:nowrap; }
+  #status.err { color:var(--red); font-weight:700; }
+  nav { display:flex; }
+  nav button { border:0; background:none; min-height:46px; padding:0 18px; border-radius:8px; color:var(--muted); }
+  nav button.on { color:var(--text); font-weight:700; background:var(--bg); }
+  main { max-width:1200px; margin:0 auto; padding:16px; }
+  @media (max-width:759px) {
+    nav { position:fixed; inset:auto 0 0 0; z-index:10; background:#fff; border-top:1px solid var(--line); padding:4px 6px calc(4px + env(safe-area-inset-bottom)); }
+    nav button { flex:1; padding:0; }
+    main { padding:12px 12px calc(140px + env(safe-area-inset-bottom)); }
+  }
+
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  h2 { font-size:17px; margin:0 0 10px; }
+  .muted { color:var(--muted); font-size:14px; line-height:1.6; }
+  .btn { min-height:46px; padding:0 16px; border-radius:8px; border:1px solid var(--line); background:#fff; font-weight:600; }
+  .btn.pri { background:var(--text); border-color:var(--text); color:#fff; }
+  .btn.red { color:var(--red); }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  label.f { display:block; font-size:14px; color:var(--muted); margin-bottom:12px; }
+  input[type=text], input[type=date], input[type=password], input[type=url] { display:block; width:100%; min-width:0; min-height:46px; font-size:16px; padding:0 12px; margin-top:4px; border:1px solid #aeb5bf; border-radius:8px; background:#fff; color:var(--text); }
+
+  /* 科目 */
+  .subs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+  .subs button { min-height:54px; padding:8px 6px; border-radius:10px; border:2px solid var(--c); background:#fff; color:var(--c); font-size:18px; font-weight:700; }
+  .subs button.on { background:var(--c); color:#fff; }
+  .subs small { display:block; font-size:14px; font-weight:500; font-variant-numeric:tabular-nums; }
+
+  /* 領用 */
+  .rec { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  .rec aside { position:sticky; top:14px; }
+  @media (max-width:959px) { .rec { grid-template-columns:minmax(0,1fr); } .rec aside { position:static; } }
+  .stages { display:grid; grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); gap:6px; }
+  .stages button { position:relative; min-height:46px; border:1px solid var(--line); border-radius:8px; background:#fff; font-weight:600; }
+  .stages button.has { background:var(--soft); border-color:var(--c); color:var(--c); }
+  .stages button.on { background:var(--c); border-color:var(--c); color:#fff; }
+  .units { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+  @media (max-width:759px) { .units { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } }
+  .unit { border:1px solid var(--line); border-radius:10px; padding:6px; text-align:center; }
+  .unit.has { background:var(--soft); border-color:var(--c); }
+  .unit label { display:block; font-weight:600; margin-bottom:4px; font-variant-numeric:tabular-nums; }
+  .step { display:flex; gap:4px; }
+  .step button { flex:none; width:44px; height:44px; font-size:22px; line-height:1; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--c); }
+  .step input { flex:1; width:100%; min-width:0; height:44px; text-align:center; font-size:18px; font-weight:700; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  #edit { background:#fff6d8; border-color:#dfc25e; display:flex; gap:10px; align-items:center; justify-content:space-between; }
+  .grp { margin:0 0 10px; }
+  .grp b { color:var(--c); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+  .chips > * { background:var(--soft); border:0; border-radius:6px; padding:5px 9px; font-size:15px; font-variant-numeric:tabular-nums; }
+  #cart { max-height:46vh; overflow:auto; margin-bottom:14px; }
+  #jump { display:none; }
+  @media (max-width:759px) {
+    #jump { display:flex; position:fixed; left:12px; right:12px; bottom:calc(62px + env(safe-area-inset-bottom)); z-index:9; justify-content:space-between; align-items:center; box-shadow:0 4px 14px rgba(0,0,0,.2); }
+  }
+
+  /* 統計 */
+  .period { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
+  .period .btn.on { background:var(--text); color:#fff; }
+  .period input[type=date] { flex:1 1 130px; max-width:170px; margin:0; padding:0 8px; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:separate; border-spacing:0; width:100%; font-variant-numeric:tabular-nums; font-size:15px; }
+  th, td { padding:8px 4px; text-align:center; border-bottom:1px solid var(--line); min-width:43px; }
+  thead th { background:var(--c); color:#fff; font-size:12.5px; line-height:1.25; font-weight:600; }
+  tbody th, tfoot th { background:#fff; color:var(--c); }
+  tr > :first-child { position:sticky; left:0; z-index:1; min-width:48px; }
+  td.sum, tfoot td, tfoot th { font-weight:700; background:var(--soft); }
+  td.n { font-weight:700; color:var(--c); }
+  td.z { color:#b3b9c2; }
+
+  /* 紀錄 */
+  .batch { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:10px; }
+  .batch .top { display:flex; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+  .batch .top > div { flex:1; min-width:150px; overflow-wrap:anywhere; }
+  .empty { text-align:center; padding:36px 12px; color:var(--muted); }
+
+  #toast { position:fixed; left:50%; top:14px; transform:translateX(-50%); z-index:20; background:var(--text); color:#fff; padding:12px 18px; border-radius:8px; max-width:92vw; }
+  #toast.err { background:var(--red); }
+  #toast:empty { display:none; }
+  #printHead { display:none; }
+  @media print {
+    @page { size:A4 landscape; margin:10mm; }
+    body { background:#fff; }
+    header, .period, .subs, .noprint, #toast { display:none !important; }
+    main, .card { padding:0; border:0; margin:0; max-width:none; }
+    .scroll { overflow:visible; }
+    table { font-size:11px; } thead th { font-size:9px; } th, td { min-width:0; padding:4px 2px; }
+    tr > :first-child { position:static; min-width:0; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    #printHead { display:block; }
+  }
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>教材領用管理</h1>
+  <nav id="nav">
+    <button data-tab="rec">領用</button><button data-tab="stat">統計</button><button data-tab="log">紀錄</button><button data-tab="set">設定</button>
+  </nav>
+  <button id="status"></button>
+</div></header>
+
+<main>
+  <section id="rec">
+    <div class="card" id="edit"><span id="editText"></span><button class="btn" id="editCancel">取消修改</button></div>
+    <div class="subs" id="recSubs"></div>
+    <div class="rec">
+      <div>
+        <div class="card"><h2>階段</h2><div class="stages" id="stages"></div></div>
+        <div class="card"><h2 id="unitTitle"></h2><div class="units" id="units"></div></div>
+      </div>
+      <aside class="card" id="cartCard">
+        <h2 id="cartTitle"></h2>
+        <div id="cart"></div>
+        <label class="f">領用日期<input type="date" id="date"></label>
+        <label class="f">備註（可不填）<input type="text" id="note" maxlength="200"></label>
+        <div class="row"><button class="btn pri" id="save" style="flex:1"></button><button class="btn" id="clear">清空</button></div>
+      </aside>
+    </div>
+    <button class="btn pri" id="jump"></button>
+  </section>
+
+  <section id="stat">
+    <div class="period">
+      <button class="btn" data-p="all">全部</button><button class="btn" data-p="this">本月</button><button class="btn" data-p="last">上月</button>
+      <input type="date" id="from" aria-label="開始日期"><span>到</span><input type="date" id="to" aria-label="結束日期">
+    </div>
+    <div class="subs" id="statSubs"></div>
+    <div class="card" id="statCard">
+      <h2 id="printHead"></h2>
+      <div class="row noprint" style="margin-bottom:12px">
+        <label class="row" style="flex:1;min-width:200px;min-height:46px"><input type="checkbox" id="onlyUsed" style="width:20px;height:20px">只顯示有領用的階段</label>
+        <button class="btn" id="csv">匯出 CSV（全部科目）</button><button class="btn" id="print">列印</button>
+      </div>
+      <div class="scroll" id="table" tabindex="0" role="region" aria-label="各階段單位統計表"></div>
+    </div>
+  </section>
+
+  <section id="log"><div id="logList"></div><button class="btn" id="more" style="width:100%">顯示更多</button></section>
+
+  <section id="set">
+    <div class="card">
+      <h2>Google 試算表同步</h2>
+      <p class="muted" id="cloudText"></p>
+      <div id="cloudOff">
+        <label class="f">Apps Script 網址<input type="url" id="api" placeholder="https://script.google.com/macros/s/……/exec"></label>
+        <label class="f">密碼<input type="password" id="pin" autocomplete="off"></label>
+        <button class="btn pri" id="connect">連線並同步</button>
+      </div>
+      <div class="row" id="cloudOn"><button class="btn" id="copy">複製給其他裝置的設定連結</button><button class="btn red" id="disconnect">中斷連線</button></div>
+    </div>
+    <div class="card">
+      <h2>備份</h2>
+      <p class="muted">還原時會把備份檔裡的紀錄加回來；編號相同的紀錄以備份檔為準，其他紀錄不受影響。</p>
+      <div class="row"><button class="btn" id="backup">下載備份檔</button><button class="btn" id="restore">從備份檔還原</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+  /* ---------- 科目、階段、單位（要改階段時，Code.gs 也要一起改） ---------- */
+  const L = 'BCDEFGHIJKLMNO'.split('');
+  // units：每個階段有幾個單位（每單位 10 個號碼，20 = 1～200，10 = 1～100）
+  const SUBJECTS = [
+    { name:'數學', units:20, stages:['6A','5A','4A','3A','2A','A', ...L, 'XP','XV','XM'] },
+    { name:'國語', units:20, stages:['7A','6A','5A','4A','3A','2A','A', ...L.slice(0, 11)] },
+    { name:'英文', units:20, stages:['7A','6A','5A','4A','3A','2A','A', ...L] },
+    { name:'運筆', units:10, stages:['ZI','ZII','ZIII'] },
+  ];
+  SUBJECTS.forEach(s => { s.units = Array.from({ length:s.units }, (_, i) => i * 10 + 1); });   // [1, 11, 21, …]
+  const unitName = u => `${u}～${u + 9}`;
+  const MAX = 9999;
+
+  /* ---------- 小工具 ---------- */
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = () => ymd(new Date());
+  const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const sum = items => items.reduce((a, x) => a + x.q, 0);
+  let toastT;
+  function toast(msg, err) {
+    $('toast').textContent = msg; $('toast').className = err ? 'err' : '';
+    clearTimeout(toastT); toastT = setTimeout(() => { $('toast').textContent = ''; }, err ? 6000 : 2500);
+  }
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  /* ---------- 資料：batches = [{id, date, note, items:[{s 科目, g 階段, u 單位開頭, q 數量}]}] ---------- */
+  const K = { local:'materials.local', cache:'materials.cache', cfg:'materials.cfg', draft:'materials.draft' };
+  const validItem = x => {
+    const s = x && SUBJECTS.find(s => s.name === x.s);
+    return !!s && s.stages.includes(x.g) && s.units.includes(x.u) && Number.isInteger(x.q) && x.q > 0;
+  };
+  const validBatch = b => !!b && typeof b.id === 'string' && !!b.id && /^\d{4}-\d\d-\d\d$/.test(b.date) && Array.isArray(b.items) && b.items.length > 0 && b.items.every(validItem);
+  let cfg = read(K.cfg, {});
+  const cloud = () => !!cfg.api;
+  let batches = read(cloud() ? K.cache : K.local, []);
+  let state = 'ok', bad = [], busy = false, seq = 0;
+
+  function merge(list, add) {
+    const m = new Map(list.map(b => [b.id, b]));
+    add.forEach(b => m.set(b.id, b));
+    return [...m.values()];
+  }
+  function setData(list) {
+    batches = list;
+    write(cloud() ? K.cache : K.local, batches);
+  }
+  async function call(action, params = {}, c = cfg) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
+    let r;
+    try {
+      const res = await fetch(c.api, { method:'POST', body:JSON.stringify({ ...params, action, pin:c.pin }), signal:ctl.signal });
+      r = await res.json();
+    } catch (e) {
+      throw new Error('連不上試算表，請檢查網路或網址');
+    } finally { clearTimeout(t); }
+    if (!r.ok) throw new Error(r.error || '伺服器回應錯誤');
+    return r;
+  }
+  function gotCloud(r) { bad = r.bad || []; state = 'ok'; setData(r.batches); }
+
+  /** 寫入；成功才更新畫面上的資料 */
+  async function commit(action, params, okMsg) {
+    if (busy) return false;
+    busy = true; seq++; renderStatus(); renderCart();
+    let ok = false;
+    try {
+      if (cloud()) gotCloud(await call(action, params));
+      else setData(action === 'save' ? merge(batches, params.batches) : batches.filter(b => b.id !== params.id));
+      ok = true; toast(okMsg);
+    } catch (e) {
+      if (cloud()) state = 'err';
+      toast('沒有儲存成功：' + e.message, true);
+    }
+    busy = false; renderAll();
+    return ok;
+  }
+  async function refresh(loud) {
+    if (!cloud() || busy) return;
+    const n = ++seq; let r, err;
+    try { r = await call('data'); } catch (e) { err = e; }
+    if (n !== seq || !cloud()) return;   // 期間有新的儲存或讀取，這份是舊的
+    if (r) { const same = JSON.stringify(r.batches) === JSON.stringify(batches); gotCloud(r); if (!same) { renderStat(); renderLog(); } if (loud) toast('已同步'); }
+    else { state = 'err'; if (loud) toast(err.message, true); }
+    renderStatus();
+  }
+
+  /* ---------- 本次領用（草稿會留著，關掉網頁也不會不見） ---------- */
+  const blank = () => ({ id:newId(), date:today(), note:'', items:{}, editing:false });
+  const key = (s, g, u) => `${s}|${g}|${u}`;
+  let draft = read(K.draft, null);
+  if (!draft || !draft.items || (!Object.keys(draft.items).length && !draft.editing)) draft = blank();
+  const saveDraft = () => write(K.draft, draft);
+  function draftItems() {
+    const out = [];
+    SUBJECTS.forEach(s => s.stages.forEach(g => s.units.forEach(u => {
+      const q = draft.items[key(s.name, g, u)]; if (q) out.push({ s:s.name, g, u, q });
+    })));
+    return out;
+  }
+  let sub = 0;
+  const stageOf = SUBJECTS.map(s => s.stages[0]);
+  let statSub = 0, period = 'all', logN = 50, tab = 'rec';
+
+  function setQty(u, q) {
+    const k = key(SUBJECTS[sub].name, stageOf[sub], u);
+    q = Math.min(MAX, Math.max(0, Math.floor(Number(q)) || 0));
+    if (q) draft.items[k] = q; else delete draft.items[k];
+    saveDraft();
+    $('u' + u).closest('.unit').classList.toggle('has', q > 0);
+    renderStages(); renderCart();
+    return q;
+  }
+
+  /* ---------- 畫面：領用 ---------- */
+  function subButtons(cur, subText) {
+    return SUBJECTS.map((s, i) => `<button class="s${i} ${i === cur ? 'on' : ''}" aria-pressed="${i === cur}" data-i="${i}">${s.name}${subText ? `<small>${subText(s)}</small>` : ''}</button>`).join('');
+  }
+  function renderStages() {
+    const s = SUBJECTS[sub], has = new Set(Object.keys(draft.items).map(k => k.split('|').slice(0, 2).join('|')));
+    $('stages').innerHTML = s.stages.map(g => `<button data-g="${g}" aria-pressed="${g === stageOf[sub]}" class="${has.has(s.name + '|' + g) ? 'has' : ''} ${g === stageOf[sub] ? 'on' : ''}">${g}</button>`).join('');
+  }
+  function renderUnits() {
+    const s = SUBJECTS[sub], g = stageOf[sub];
+    $('unitTitle').textContent = `${s.name} ${g}：各單位數量`;
+    $('units').innerHTML = s.units.map(u => {
+      const q = draft.items[key(s.name, g, u)] || '';
+      return `<div class="unit ${q ? 'has' : ''}"><label for="u${u}">${unitName(u)}</label><div class="step">
+        <button data-d="-1" data-u="${u}" aria-label="${unitName(u)} 減一">−</button><input id="u${u}" data-u="${u}" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0" value="${q}"><button data-d="1" data-u="${u}" aria-label="${unitName(u)} 加一">＋</button></div></div>`;
+    }).join('');
+  }
+  function groups(items, btn) {
+    const m = new Map();
+    items.forEach(x => { const k = x.s + '|' + x.g; if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
+    return [...m.values()].map(a => {
+      const i = SUBJECTS.findIndex(s => s.name === a[0].s);
+      return `<div class="grp s${i}"><b>${a[0].s} ${a[0].g}</b><div class="chips">${a.map(x => {
+        const t = `${unitName(x.u)} × <b>${x.q}</b>`;
+        return btn ? `<button data-go="${i}|${x.g}|${x.u}">${t}</button>` : `<span>${t}</span>`;
+      }).join('')}</div></div>`;
+    }).join('');
+  }
+  function renderCart() {
+    const it = draftItems(), n = sum(it);
+    $('cartTitle').textContent = it.length ? `本次領用：共 ${n} 份` : '本次領用';
+    $('cart').innerHTML = it.length ? groups(it, true) : '<p class="muted">選科目和階段，再輸入各單位的數量。可以換科目、換階段繼續輸入，最後一次儲存。</p>';
+    $('save').textContent = busy ? '儲存中…' : draft.editing ? '儲存修改' : '儲存領用';
+    $('save').disabled = busy || !it.length; $('clear').disabled = busy || !it.length;
+    $('jump').hidden = !it.length;
+    $('jump').innerHTML = `<span>共 ${n} 份</span><span>核對並儲存</span>`;
+    $('edit').hidden = !draft.editing;
+    if (draft.editing) $('editText').textContent = `正在修改 ${draft.date} 的領用紀錄`;
+  }
+  function renderRec() {
+    $('rec').className = 's' + sub;
+    $('recSubs').innerHTML = subButtons(sub);
+    $('date').value = draft.date; $('note').value = draft.note;
+    renderStages(); renderUnits(); renderCart();
+  }
+
+  /* ---------- 畫面：統計 ---------- */
+  function range() {
+    const d = new Date(), y = d.getFullYear(), m = d.getMonth();
+    if (period === 'this') return [ymd(new Date(y, m, 1)), ymd(new Date(y, m + 1, 0))];
+    if (period === 'last') return [ymd(new Date(y, m - 1, 1)), ymd(new Date(y, m, 0))];
+    if (period === 'all') return ['', ''];
+    return [$('from').value, $('to').value];
+  }
+  function totals() {
+    const [a, b] = range(), t = {};
+    const add = (k, q) => { t[k] = (t[k] || 0) + q; };
+    batches.forEach(x => {
+      if ((a && x.date < a) || (b && x.date > b)) return;
+      x.items.forEach(i => { add(i.s, i.q); add(i.s + '|' + i.g, i.q); add(key(i.s, i.g, i.u), i.q); add(i.s + '||' + i.u, i.q); });
+    });
+    return t;
+  }
+  const rangeText = () => { const [a, b] = range(); return a || b ? `${a || '最早'} 到 ${b || '最新'}` : '全部日期'; };
+  function renderStat() {
+    const t = totals(), s = SUBJECTS[statSub], [a, b] = range();
+    if (period !== 'custom') { $('from').value = a; $('to').value = b; }
+    document.querySelectorAll('[data-p]').forEach(x => { x.classList.toggle('on', x.dataset.p === period); x.setAttribute('aria-pressed', x.dataset.p === period); });
+    $('statSubs').innerHTML = subButtons(statSub, s => `${(t[s.name] || 0).toLocaleString()} 份`);
+    $('statCard').className = 'card s' + statSub;
+    $('printHead').textContent = `${s.name}教材領用統計（${rangeText()}）`;
+    const rows = s.stages.filter(g => !$('onlyUsed').checked || t[s.name + '|' + g]);
+    const cell = q => q ? `<td class="n">${q}</td>` : '<td class="z">0</td>';
+    $('table').innerHTML = rows.length ? `<table><thead><tr><th scope="col">階段</th><th scope="col">小計</th>${s.units.map(u => `<th scope="col">${u}～<br>${u + 9}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(g => `<tr><th scope="row">${g}</th><td class="sum">${t[s.name + '|' + g] || 0}</td>${s.units.map(u => cell(t[key(s.name, g, u)])).join('')}</tr>`).join('')}</tbody>
+      <tfoot><tr><th scope="row">合計</th><td>${t[s.name] || 0}</td>${s.units.map(u => `<td>${t[s.name + '||' + u] || 0}</td>`).join('')}</tr></tfoot></table>`
+      : '<div class="empty">這段期間沒有領用紀錄</div>';
+  }
+
+  /* ---------- 畫面：紀錄、設定 ---------- */
+  function renderLog() {
+    // 同一天的，後登記的排前面
+    const list = batches.map((b, i) => [b, i]).sort((x, y) => x[0].date === y[0].date ? y[1] - x[1] : x[0].date < y[0].date ? 1 : -1).map(x => x[0]);
+    $('logList').innerHTML = list.slice(0, logN).map(b => `<div class="batch"><div class="top"><div><strong>${b.date}</strong>　共 ${sum(b.items)} 份${b.note ? `<div class="muted">${esc(b.note)}</div>` : ''}</div>
+      <button class="btn" data-edit="${esc(b.id)}">修改</button><button class="btn red" data-del="${esc(b.id)}">刪除</button></div>${groups(b.items)}</div>`).join('')
+      || '<div class="card empty">還沒有領用紀錄。到「領用」頁登記第一筆。</div>';
+    $('more').hidden = list.length <= logN;
+  }
+  function renderStatus() {
+    const e = $('status');
+    e.className = cloud() && (state === 'err' || bad.length) ? 'err' : '';
+    e.textContent = !cloud() ? '只存在這台' : busy ? '儲存中…' : state === 'err' ? '未同步' : bad.length ? '有資料看不懂' : '已同步';
+  }
+  function renderSet() {
+    $('cloudOff').hidden = cloud(); $('cloudOn').hidden = !cloud();
+    $('cloudText').textContent = !cloud() ? '目前資料只存在這台裝置的瀏覽器。連接 Google 試算表後，電腦、手機、平板會看到同一份資料。設定步驟請看 materials/README.md。'
+      : bad.length ? `試算表第 ${bad.slice(0, 10).join('、')}${bad.length > 10 ? ' …' : ''} 列的內容看不懂，沒有列入統計。請檢查日期、科目、階段、單位、數量。`
+      : '已連接試算表，每次儲存都會直接寫進去。';
+  }
+  function renderAll() { renderRec(); renderStat(); renderLog(); renderSet(); renderStatus(); }
+  function show(t) {
+    tab = t;
+    ['rec', 'stat', 'log', 'set'].forEach(x => { $(x).hidden = x !== t; });
+    document.querySelectorAll('#nav button').forEach(b => { b.classList.toggle('on', b.dataset.tab === t); if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    if (t === 'set') renderSet();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- 操作 ---------- */
+  const on = (id, ev, sel, fn) => $(id).addEventListener(ev, e => { const t = e.target.closest(sel); if (t) fn(t, e); });
+  on('nav', 'click', 'button', b => show(b.dataset.tab));
+  on('recSubs', 'click', 'button', b => { sub = +b.dataset.i; renderRec(); });
+  on('stages', 'click', 'button', b => { stageOf[sub] = b.dataset.g; renderStages(); renderUnits(); });
+  on('units', 'click', 'button', b => {
+    const u = +b.dataset.u, k = key(SUBJECTS[sub].name, stageOf[sub], u);
+    $('u' + u).value = setQty(u, (draft.items[k] || 0) + +b.dataset.d) || '';
+  });
+  on('units', 'input', 'input', i => {
+    // 注音／全形輸入法打出的數字也接受
+    const v = i.value.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');
+    if (v !== i.value) i.value = v;
+    setQty(+i.dataset.u, v);
+  });
+  on('units', 'focusin', 'input', i => i.select());
+  on('units', 'keydown', 'input', (i, e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const n = $('u' + (+i.dataset.u + 10)); if (n) n.focus(); else i.blur();
+  });
+  on('cart', 'click', '[data-go]', b => {
+    const [i, g, u] = b.dataset.go.split('|');
+    sub = +i; stageOf[sub] = g; renderRec(); $('u' + u).focus();
+  });
+  $('date').onchange = e => { draft.date = e.target.value; saveDraft(); };
+  $('note').oninput = e => { draft.note = e.target.value; saveDraft(); };
+  $('jump').onclick = () => $('cartCard').scrollIntoView({ behavior:'smooth' });
+  $('clear').onclick = () => { if (confirm('清空本次輸入的數量？')) { draft.items = {}; saveDraft(); renderRec(); } };
+  $('editCancel').onclick = () => { if (!busy) { draft = blank(); saveDraft(); renderRec(); } };
+  $('save').onclick = async () => {
+    const items = draftItems(), editing = draft.editing;
+    if (!items.length) return;
+    if (!draft.date) { toast('請選領用日期', true); return; }
+    $('rec').inert = true;   // 儲存期間不讓輸入，免得剛打的數字被清掉
+    const ok = await commit('save', { batches:[{ id:draft.id, date:draft.date, note:draft.note.trim(), items }] }, `已儲存，共 ${sum(items)} 份`);
+    $('rec').inert = false;
+    if (ok) { draft = blank(); saveDraft(); renderRec(); if (editing) show('log'); else window.scrollTo(0, 0); }
+  };
+
+  document.querySelector('.period').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { period = b.dataset.p; renderStat(); } });
+  $('from').onchange = $('to').onchange = () => { period = 'custom'; renderStat(); };
+  on('statSubs', 'click', 'button', b => { statSub = +b.dataset.i; renderStat(); });
+  $('onlyUsed').onchange = renderStat;
+  $('print').onclick = () => window.print();
+  $('csv').onclick = () => {
+    // 小計放在單位前面，單位數較少的科目（運筆）後面留空白
+    const t = totals(), out = [['期間', rangeText()], ['科目', '階段', '小計', ...SUBJECTS[0].units.map(unitName)]];
+    SUBJECTS.forEach(s => {
+      s.stages.forEach(g => out.push([s.name, g, t[s.name + '|' + g] || 0, ...s.units.map(u => t[key(s.name, g, u)] || 0)]));
+      out.push([s.name, '合計', t[s.name] || 0, ...s.units.map(u => t[s.name + '||' + u] || 0)]);
+    });
+    download(`教材領用統計_${today()}.csv`, '\ufeff' + out.map(r => r.join(',')).join('\r\n'), 'text/csv');
+  };
+
+  on('logList', 'click', 'button', async b => {
+    if (busy) return;
+    const x = batches.find(x => x.id === (b.dataset.edit || b.dataset.del)); if (!x) return;
+    if (b.dataset.del) {
+      if (confirm(`刪除 ${x.date} 的領用紀錄（共 ${sum(x.items)} 份）？`)) {
+        const ok = await commit('delete', { id:x.id }, '已刪除');
+        if (ok && draft.editing && draft.id === x.id) { draft = blank(); saveDraft(); renderRec(); }
+      }
+      return;
+    }
+    if (draftItems().length && !confirm('「領用」頁還有沒儲存的數量，要放棄並改為修改這筆紀錄嗎？')) return;
+    const items = {};
+    x.items.forEach(i => { const k = key(i.s, i.g, i.u); items[k] = (items[k] || 0) + i.q; });
+    draft = { id:x.id, date:x.date, note:x.note || '', items, editing:true };
+    sub = SUBJECTS.findIndex(s => s.name === x.items[0].s); stageOf[sub] = x.items[0].g;
+    saveDraft(); renderRec(); show('rec');
+  });
+  $('more').onclick = () => { logN += 50; renderLog(); };
+
+  /* ---------- 連線、備份 ---------- */
+  $('status').onclick = () => { if (cloud() && !bad.length) refresh(true); else show('set'); };
+  async function connect(api, pin) {
+    if (busy) return;
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) { toast('網址不對，應該是 https://script.google.com/ 開頭、/exec 結尾', true); return; }
+    const c = { api, pin }, mine = read(K.local, []);
+    busy = true; $('connect').disabled = true; $('connect').textContent = '連線中…';
+    try {
+      let r = await call('data', {}, c), moved = false;
+      if (mine.length && confirm(`這台裝置上有 ${mine.length} 筆領用紀錄，要一起上傳到試算表嗎？`)) { r = await call('save', { batches:mine }, c); moved = true; }
+      cfg = c; write(K.cfg, cfg); seq++; gotCloud(r);
+      if (moved) localStorage.removeItem(K.local);
+      toast('已連線並同步');
+    } catch (e) { toast(e.message, true); }
+    busy = false; $('connect').disabled = false; $('connect').textContent = '連線並同步';
+    renderAll();
+  }
+  $('connect').onclick = () => connect($('api').value.trim(), $('pin').value);
+  $('disconnect').onclick = () => {
+    if (busy || !confirm('中斷連線？試算表裡的資料不會被刪除，但這台裝置會看不到。')) return;
+    cfg = {}; bad = []; seq++; localStorage.removeItem(K.cfg); localStorage.removeItem(K.cache);
+    batches = read(K.local, []); renderAll();
+  };
+  $('copy').onclick = async () => {
+    const link = location.href.split('#')[0] + '#' + new URLSearchParams({ api:cfg.api, pin:cfg.pin });
+    try { await navigator.clipboard.writeText(link); toast('已複製。連結裡有密碼，請勿公開張貼'); } catch (e) { prompt('複製這個連結：', link); }
+  };
+  $('backup').onclick = () => download(`教材領用備份_${today()}.json`, JSON.stringify({ app:'materials', batches }, null, 1), 'application/json');
+  $('restore').onclick = () => $('file').click();
+  $('file').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    let d; try { d = JSON.parse(await f.text()); } catch (err) { /* 下面會提示 */ }
+    e.target.value = '';
+    if (!d || d.app !== 'materials' || !Array.isArray(d.batches) || !d.batches.length || !d.batches.every(validBatch)) { toast('這不是教材領用的備份檔，或檔案裡沒有紀錄', true); return; }
+    if (confirm(`還原備份檔裡的 ${d.batches.length} 筆紀錄？`)) commit('save', { batches:d.batches }, '已還原');
+  };
+
+  /* ---------- 開始 ---------- */
+  renderAll(); show('rec');
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('api')) {
+    history.replaceState(null, '', location.pathname + location.search);   // 密碼不留在網址列
+    connect(h.get('api'), h.get('pin') || '');
+  } else refresh();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+})();
+</script>
+</body>
+</html>

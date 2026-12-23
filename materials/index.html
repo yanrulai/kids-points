@@ -67,6 +67,7 @@
   .unit label { display:block; font-weight:600; margin-bottom:4px; font-variant-numeric:tabular-nums; }
   .hint { font-size:13px; color:var(--muted); min-height:20px; margin-bottom:4px; font-variant-numeric:tabular-nums; }
   .hint b { color:var(--c); }
+  .hint b.stk, #stockUnits input, .stages button:not(.on) small { color:var(--red); }   /* 庫存數字一律紅色 */
   .step { display:flex; gap:4px; }
   .step button { flex:none; width:44px; height:44px; font-size:22px; line-height:1; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--c); }
   .step input { flex:1; width:100%; min-width:0; height:44px; text-align:center; font-size:18px; font-weight:700; border:1px solid var(--line); border-radius:8px; background:#fff; }
@@ -96,7 +97,7 @@
   td.sum, tfoot td, tfoot th { font-weight:700; background:var(--soft); }
   td.n { font-weight:700; color:var(--c); }
   td.z { color:#b3b9c2; }
-  td.neg { color:var(--red); font-weight:700; }
+  td.neg, .stkview td.n, .stkview td.sum:not(.zero), .stkview tfoot td:not(.zero) { color:var(--red); font-weight:700; }
 
   /* 紀錄 */
   .batch { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:10px; }
@@ -375,12 +376,13 @@
     }).join('');
     renderHints();
   }
+  const stk = n => n > 0 ? `<b class="stk">${n}</b>` : n;
   /** 每格的庫存提示：沒輸入時顯示庫存，輸入後顯示要領幾本、庫存剩幾本 */
   function renderHints() {
     const s = SUBJECTS[sub].name, g = stageOf[sub];
     SUBJECTS[sub].units.forEach(u => {
       const q = draft.items[key(s, g, u)] || 0, have = usable(s, g, u), k = q ? fromStock(s, g, u, q) : 0;
-      $('h' + u).innerHTML = q ? `<b>${q > k ? `領 ${q - k}` : '不用領'}</b>・庫存剩 ${Math.max(0, have - k)}` : `庫存 ${have}`;
+      $('h' + u).innerHTML = q ? `<b>${q > k ? `領 ${q - k}` : '不用領'}</b>・庫存剩 ${stk(Math.max(0, have - k))}` : `庫存 ${stk(have)}`;
     });
   }
   const useText = x => { const k = x.k || 0; return !k ? `領 <b>${x.q}</b>` : `需 ${x.q}，用庫存 ${k}，${x.q > k ? `領 <b>${x.q - k}</b>` : '<b>不用領</b>'}`; };
@@ -486,13 +488,13 @@
     $('period').hidden = view === 'stock';
     document.querySelectorAll('[data-v]').forEach(x => { x.classList.toggle('on', x.dataset.v === view); x.setAttribute('aria-pressed', x.dataset.v === view); });
     $('statSubs').innerHTML = subButtons(statSub, s => `${(t[s.name] || 0).toLocaleString()} 本`);
-    $('statCard').className = 'card s' + statSub;
+    $('statCard').className = `card s${statSub} ${view === 'stock' ? 'stkview' : ''}`;
     $('printHead').textContent = `${s.name}教材${VIEWS[view]}數量（${rangeText()}）`;
     const rows = s.stages.filter(g => !$('onlyUsed').checked || t[s.name + '|' + g]);
     const cell = q => q ? `<td class="${q < 0 ? 'neg' : 'n'}">${q}</td>` : '<td class="z">0</td>';
     $('table').innerHTML = rows.length ? `<table><thead><tr><th scope="col">階段</th><th scope="col">小計</th>${s.units.map(u => `<th scope="col">${u}～<br>${u + 9}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map(g => `<tr><th scope="row">${g}</th><td class="sum">${t[s.name + '|' + g] || 0}</td>${s.units.map(u => cell(t[key(s.name, g, u)])).join('')}</tr>`).join('')}</tbody>
-      <tfoot><tr><th scope="row">合計</th><td>${t[s.name] || 0}</td>${s.units.map(u => `<td>${t[s.name + '||' + u] || 0}</td>`).join('')}</tr></tfoot></table>`
+      <tbody>${rows.map(g => `<tr><th scope="row">${g}</th><td class="sum ${t[s.name + '|' + g] ? '' : 'zero'}">${t[s.name + '|' + g] || 0}</td>${s.units.map(u => cell(t[key(s.name, g, u)])).join('')}</tr>`).join('')}</tbody>
+      <tfoot><tr><th scope="row">合計</th>${[t[s.name], ...s.units.map(u => t[s.name + '||' + u])].map(q => `<td class="${q ? '' : 'zero'}">${q || 0}</td>`).join('')}</tr></tfoot></table>`
       : '<div class="empty">沒有符合的數量</div>';
   }
 

@@ -76,9 +76,9 @@
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
   .chips > * { background:var(--soft); border:0; border-radius:6px; padding:5px 9px; font-size:15px; font-variant-numeric:tabular-nums; }
   #cart { max-height:46vh; overflow:auto; margin-bottom:14px; }
-  #jump { display:none; }
+  .jump { display:none; }
   @media (max-width:759px) {
-    #jump { display:flex; position:fixed; left:12px; right:12px; bottom:calc(62px + env(safe-area-inset-bottom)); z-index:9; justify-content:space-between; align-items:center; box-shadow:0 4px 14px rgba(0,0,0,.2); }
+    .jump { display:flex; position:fixed; left:12px; right:12px; bottom:calc(62px + env(safe-area-inset-bottom)); z-index:9; justify-content:space-between; align-items:center; box-shadow:0 4px 14px rgba(0,0,0,.2); }
   }
 
   /* 統計 */
@@ -147,7 +147,7 @@
         <div class="row"><button class="btn pri" id="save" style="flex:1"></button><button class="btn" id="clear">清空</button></div>
       </aside>
     </div>
-    <button class="btn pri" id="jump"></button>
+    <button class="btn pri jump" id="jump"></button>
   </section>
 
   <section id="stock">
@@ -164,6 +164,7 @@
         <div class="row"><button class="btn pri" id="stockSave" style="flex:1"></button><button class="btn" id="stockClear">放棄</button></div>
       </aside>
     </div>
+    <button class="btn pri jump" id="stockJump"></button>
   </section>
 
   <section id="stat">
@@ -443,6 +444,8 @@
     });
     $('stockCartTitle').textContent = ch.length ? `有 ${ch.length} 項還沒儲存` : '更新庫存';
     $('stockChanges').innerHTML = ch.length ? groups(ch, false, x => `${x.was} → <b>${x.was + x.q}</b>`) : '<p class="muted">把數字改成手邊實際有的本數，再按儲存。之後登記領用時，系統會自動扣庫存，不用再回來改。</p>';
+    $('stockJump').hidden = !ch.length;
+    $('stockJump').innerHTML = `<span>${ch.length} 項還沒儲存</span><span>核對並儲存</span>`;
     $('stockSave').textContent = busy ? '儲存中…' : '儲存庫存';
     $('stockSave').disabled = $('stockClear').disabled = busy || !ch.length;
   }
@@ -556,6 +559,7 @@
     if (e.key !== 'Enter' || e.isComposing) return;
     const n = $('k' + (+i.dataset.u + 10)); if (n) n.focus(); else i.blur();
   });
+  $('stockJump').onclick = () => $('stockCart').scrollIntoView({ behavior:'smooth' });
   $('stockClear').onclick = () => { if (confirm('放棄還沒儲存的庫存變更？')) { stockDraft = { id:newId(), items:{} }; renderStock(); } };
   $('stockSave').onclick = async () => {
     const items = stockChanges(); if (!items.length) return;

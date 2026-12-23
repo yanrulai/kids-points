@@ -58,12 +58,15 @@
   .stages { display:grid; grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); gap:6px; }
   .stages button { position:relative; min-height:46px; border:1px solid var(--line); border-radius:8px; background:#fff; font-weight:600; }
   .stages button.has { background:var(--soft); border-color:var(--c); color:var(--c); }
+  .stages button small { display:block; font-size:12px; font-weight:500; line-height:1.1; }
   .stages button.on { background:var(--c); border-color:var(--c); color:#fff; }
   .units { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
   @media (max-width:759px) { .units { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } }
   .unit { border:1px solid var(--line); border-radius:10px; padding:6px; text-align:center; }
   .unit.has { background:var(--soft); border-color:var(--c); }
   .unit label { display:block; font-weight:600; margin-bottom:4px; font-variant-numeric:tabular-nums; }
+  .hint { font-size:13px; color:var(--muted); min-height:20px; margin-bottom:4px; font-variant-numeric:tabular-nums; }
+  .hint b { color:var(--c); }
   .step { display:flex; gap:4px; }
   .step button { flex:none; width:44px; height:44px; font-size:22px; line-height:1; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--c); }
   .step input { flex:1; width:100%; min-width:0; height:44px; text-align:center; font-size:18px; font-weight:700; border:1px solid var(--line); border-radius:8px; background:#fff; }
@@ -73,14 +76,16 @@
   .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
   .chips > * { background:var(--soft); border:0; border-radius:6px; padding:5px 9px; font-size:15px; font-variant-numeric:tabular-nums; }
   #cart { max-height:46vh; overflow:auto; margin-bottom:14px; }
-  #jump { display:none; }
+  .jump { display:none; }
   @media (max-width:759px) {
-    #jump { display:flex; position:fixed; left:12px; right:12px; bottom:calc(62px + env(safe-area-inset-bottom)); z-index:9; justify-content:space-between; align-items:center; box-shadow:0 4px 14px rgba(0,0,0,.2); }
+    .jump { display:flex; position:fixed; left:12px; right:12px; bottom:calc(62px + env(safe-area-inset-bottom)); z-index:9; justify-content:space-between; align-items:center; box-shadow:0 4px 14px rgba(0,0,0,.2); }
   }
 
   /* 統計 */
   .period { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
-  .period .btn.on { background:var(--text); color:#fff; }
+  .views { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+  .views .btn { padding:0 4px; }
+  .views .btn.on, .period .btn.on { background:var(--text); color:#fff; }
   .period input[type=date] { flex:1 1 130px; max-width:170px; margin:0; padding:0 8px; }
   .scroll { overflow-x:auto; }
   table { border-collapse:separate; border-spacing:0; width:100%; font-variant-numeric:tabular-nums; font-size:15px; }
@@ -91,6 +96,7 @@
   td.sum, tfoot td, tfoot th { font-weight:700; background:var(--soft); }
   td.n { font-weight:700; color:var(--c); }
   td.z { color:#b3b9c2; }
+  td.neg { color:var(--red); font-weight:700; }
 
   /* 紀錄 */
   .batch { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:10px; }
@@ -105,7 +111,7 @@
   @media print {
     @page { size:A4 landscape; margin:10mm; }
     body { background:#fff; }
-    header, .period, .subs, .noprint, #toast { display:none !important; }
+    header, .period, .views, .subs, .noprint, #toast { display:none !important; }
     main, .card { padding:0; border:0; margin:0; max-width:none; }
     .scroll { overflow:visible; }
     table { font-size:11px; } thead th { font-size:9px; } th, td { min-width:0; padding:4px 2px; }
@@ -119,7 +125,7 @@
 <header><div class="in">
   <h1>教材領用管理</h1>
   <nav id="nav">
-    <button data-tab="rec">領用</button><button data-tab="stat">統計</button><button data-tab="log">紀錄</button><button data-tab="set">設定</button>
+    <button data-tab="rec">領用</button><button data-tab="stock">庫存</button><button data-tab="stat">統計</button><button data-tab="log">紀錄</button><button data-tab="set">設定</button>
   </nav>
   <button id="status"></button>
 </div></header>
@@ -141,11 +147,29 @@
         <div class="row"><button class="btn pri" id="save" style="flex:1"></button><button class="btn" id="clear">清空</button></div>
       </aside>
     </div>
-    <button class="btn pri" id="jump"></button>
+    <button class="btn pri jump" id="jump"></button>
+  </section>
+
+  <section id="stock">
+    <div class="subs" id="stockSubs"></div>
+    <div class="rec">
+      <div>
+        <div class="card"><h2>階段</h2><div class="stages" id="stockStages"></div></div>
+        <div class="card"><h2 id="stockTitle"></h2><div class="units" id="stockUnits"></div></div>
+      </div>
+      <aside class="card" id="stockCart">
+        <h2 id="stockCartTitle"></h2>
+        <div id="stockChanges"></div>
+        <label class="f">備註（可不填）<input type="text" id="stockNote" maxlength="200" placeholder="例如：盤點、多領的放回"></label>
+        <div class="row"><button class="btn pri" id="stockSave" style="flex:1"></button><button class="btn" id="stockClear">放棄</button></div>
+      </aside>
+    </div>
+    <button class="btn pri jump" id="stockJump"></button>
   </section>
 
   <section id="stat">
-    <div class="period">
+    <div class="views" id="views"><button class="btn" data-v="get">實際領用</button><button class="btn" data-v="need">需要</button><button class="btn" data-v="used">用庫存</button><button class="btn" data-v="stock">目前庫存</button></div>
+    <div class="period" id="period">
       <button class="btn" data-p="all">全部</button><button class="btn" data-p="this">本月</button><button class="btn" data-p="last">上月</button>
       <input type="date" id="from" aria-label="開始日期"><span>到</span><input type="date" id="to" aria-label="結束日期">
     </div>
@@ -153,7 +177,7 @@
     <div class="card" id="statCard">
       <h2 id="printHead"></h2>
       <div class="row noprint" style="margin-bottom:12px">
-        <label class="row" style="flex:1;min-width:200px;min-height:46px"><input type="checkbox" id="onlyUsed" style="width:20px;height:20px">只顯示有領用的階段</label>
+        <label class="row" style="flex:1;min-width:200px;min-height:46px"><input type="checkbox" id="onlyUsed" style="width:20px;height:20px">只顯示有數量的階段</label>
         <button class="btn" id="csv">匯出 CSV（全部科目）</button><button class="btn" id="print">列印</button>
       </div>
       <div class="scroll" id="table" tabindex="0" role="region" aria-label="各階段單位統計表"></div>
@@ -219,16 +243,19 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
-  /* ---------- 資料：batches = [{id, date, note, items:[{s 科目, g 階段, u 單位開頭, q 數量}]}] ---------- */
+  /* ---------- 資料：batches = [{id, date, note, items:[{s 科目, g 階段, u 單位開頭, q 需要數量, k 其中用庫存}]}]，實際領用 = q − k
+     stock = 庫存異動，格式相同，q 是增減數量（可為負） ---------- */
   const K = { local:'materials.local', cache:'materials.cache', cfg:'materials.cfg', draft:'materials.draft' };
-  const validItem = x => {
+  const validItem = (x, stock) => {
     const s = x && SUBJECTS.find(s => s.name === x.s);
-    return !!s && s.stages.includes(x.g) && s.units.includes(x.u) && Number.isInteger(x.q) && x.q > 0;
+    return !!s && s.stages.includes(x.g) && s.units.includes(x.u) && Number.isInteger(x.q) && (stock ? x.q !== 0 : x.q > 0 && (x.k === undefined || (Number.isInteger(x.k) && x.k >= 0 && x.k <= x.q)));
   };
-  const validBatch = b => !!b && typeof b.id === 'string' && !!b.id && /^\d{4}-\d\d-\d\d$/.test(b.date) && Array.isArray(b.items) && b.items.length > 0 && b.items.every(validItem);
+  const validBatch = (b, stock) => !!b && typeof b.id === 'string' && !!b.id && /^\d{4}-\d\d-\d\d$/.test(b.date) && Array.isArray(b.items) && b.items.length > 0 && b.items.every(x => validItem(x, stock));
   let cfg = read(K.cfg, {});
   const cloud = () => !!cfg.api;
-  let batches = read(cloud() ? K.cache : K.local, []);
+  // 舊版只存領用紀錄的陣列，沒有庫存
+  const load = k => { const d = read(k, []); return Array.isArray(d) ? { batches:d, stock:[] } : { batches:d.batches || [], stock:d.stock || [] }; };
+  let batches = [], stock = [], onHand = {};
   let state = 'ok', bad = [], busy = false, seq = 0;
 
   function merge(list, add) {
@@ -236,10 +263,17 @@
     add.forEach(b => m.set(b.id, b));
     return [...m.values()];
   }
-  function setData(list) {
-    batches = list;
-    write(cloud() ? K.cache : K.local, batches);
+  function useData(d) {
+    batches = d.batches; stock = d.stock || []; onHand = {};
+    const add = (x, q) => { const k = key(x.s, x.g, x.u); onHand[k] = (onHand[k] || 0) + q; };
+    stock.forEach(b => b.items.forEach(x => add(x, x.q)));
+    batches.forEach(b => b.items.forEach(x => { if (x.k) add(x, -x.k); }));
   }
+  function setData(d) { useData(d); write(cloud() ? K.cache : K.local, { batches, stock }); }
+  const inStock = (s, g, u) => onHand[key(s, g, u)] || 0;
+  const hasStock = d => d.stock.length > 0 || d.batches.some(b => b.items.some(x => x.k));
+  /** 還原備份、上傳裝置上的資料；沒有庫存時用 save，舊版 Code.gs 也能用 */
+  const importArgs = d => hasStock(d) ? ['import', d] : ['save', { batches:d.batches }];
   async function call(action, params = {}, c = cfg) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
     let r;
@@ -249,10 +283,10 @@
     } catch (e) {
       throw new Error('連不上試算表，請檢查網路或網址');
     } finally { clearTimeout(t); }
-    if (!r.ok) throw new Error(r.error || '伺服器回應錯誤');
+    if (!r.ok) throw new Error(r.error === '未知的動作' ? '庫存功能需要新版後端，請更新 Apps Script 的 Code.gs 並部署新版本（步驟見 materials/README.md）' : r.error || '伺服器回應錯誤');
     return r;
   }
-  function gotCloud(r) { bad = r.bad || []; state = 'ok'; setData(r.batches); }
+  function gotCloud(r) { bad = r.bad || []; state = 'ok'; setData(r); }
 
   /** 寫入；成功才更新畫面上的資料 */
   async function commit(action, params, okMsg) {
@@ -261,11 +295,15 @@
     let ok = false;
     try {
       if (cloud()) gotCloud(await call(action, params));
-      else setData(action === 'save' ? merge(batches, params.batches) : batches.filter(b => b.id !== params.id));
+      else if (action === 'delete') setData({ batches:batches.filter(b => b.id !== params.id), stock:stock.filter(b => b.id !== params.id) });
+      else setData({ batches:merge(batches, params.batches || []), stock:merge(stock, params.stock || (params.batch ? [params.batch] : [])) });
       ok = true; toast(okMsg);
     } catch (e) {
-      if (cloud()) state = 'err';
       toast('沒有儲存成功：' + e.message, true);
+      if (cloud()) {   // 可能是庫存被別台改過，抓最新的回來重算
+        state = 'err';
+        try { gotCloud(await call('data')); } catch (e2) { /* 仍然連不上，保持未同步 */ }
+      }
     }
     busy = false; renderAll();
     return ok;
@@ -275,7 +313,7 @@
     const n = ++seq; let r, err;
     try { r = await call('data'); } catch (e) { err = e; }
     if (n !== seq || !cloud()) return;   // 期間有新的儲存或讀取，這份是舊的
-    if (r) { const same = JSON.stringify(r.batches) === JSON.stringify(batches); gotCloud(r); if (!same) { renderStat(); renderLog(); } if (loud) toast('已同步'); }
+    if (r) { const same = JSON.stringify([r.batches, r.stock || []]) === JSON.stringify([batches, stock]); gotCloud(r); if (!same) { renderStat(); renderLog(); renderHints(); renderCart(); renderStock(true); } if (loud) toast('已同步'); }
     else { state = 'err'; if (loud) toast(err.message, true); }
     renderStatus();
   }
@@ -286,16 +324,28 @@
   let draft = read(K.draft, null);
   if (!draft || !draft.items || (!Object.keys(draft.items).length && !draft.editing)) draft = blank();
   const saveDraft = () => write(K.draft, draft);
+  /** 這筆紀錄（修改中，或已寫入但沒收到回應）原本用掉的庫存 */
+  function ownItem(s, g, u) {
+    const b = batches.find(b => b.id === draft.id), a = b ? b.items.filter(x => x.s === s && x.g === g && x.u === u) : [];
+    return { q:sum(a), k:a.reduce((n, x) => n + (x.k || 0), 0) };
+  }
+  const usable = (s, g, u) => Math.max(0, inStock(s, g, u) + ownItem(s, g, u).k);
+  /** 需要 q 本時，用掉幾本庫存；修改紀錄時數量沒變的，照原本的 */
+  function fromStock(s, g, u, q) {
+    const own = ownItem(s, g, u);
+    return own.q && own.q === q ? own.k : Math.min(q, usable(s, g, u));
+  }
+  const getSum = items => items.reduce((a, x) => a + x.q - (x.k || 0), 0);
   function draftItems() {
     const out = [];
     SUBJECTS.forEach(s => s.stages.forEach(g => s.units.forEach(u => {
-      const q = draft.items[key(s.name, g, u)]; if (q) out.push({ s:s.name, g, u, q });
+      const q = draft.items[key(s.name, g, u)]; if (q) { const k = fromStock(s.name, g, u, q); out.push(k ? { s:s.name, g, u, q, k } : { s:s.name, g, u, q }); }
     })));
     return out;
   }
   let sub = 0;
   const stageOf = SUBJECTS.map(s => s.stages[0]);
-  let statSub = 0, period = 'all', logN = 50, tab = 'rec';
+  let statSub = 0, view = 'get', period = 'all', logN = 50, tab = 'rec';
 
   function setQty(u, q) {
     const k = key(SUBJECTS[sub].name, stageOf[sub], u);
@@ -303,7 +353,7 @@
     if (q) draft.items[k] = q; else delete draft.items[k];
     saveDraft();
     $('u' + u).closest('.unit').classList.toggle('has', q > 0);
-    renderStages(); renderCart();
+    renderStages(); renderHints(); renderCart();
     return q;
   }
 
@@ -317,32 +367,43 @@
   }
   function renderUnits() {
     const s = SUBJECTS[sub], g = stageOf[sub];
-    $('unitTitle').textContent = `${s.name} ${g}：各單位數量`;
+    $('unitTitle').textContent = `${s.name} ${g}：各單位需要幾本`;
     $('units').innerHTML = s.units.map(u => {
       const q = draft.items[key(s.name, g, u)] || '';
-      return `<div class="unit ${q ? 'has' : ''}"><label for="u${u}">${unitName(u)}</label><div class="step">
-        <button data-d="-1" data-u="${u}" aria-label="${unitName(u)} 減一">−</button><input id="u${u}" data-u="${u}" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0" value="${q}"><button data-d="1" data-u="${u}" aria-label="${unitName(u)} 加一">＋</button></div></div>`;
+      return `<div class="unit ${q ? 'has' : ''}"><label for="u${u}">${unitName(u)}</label><div class="hint" id="h${u}"></div><div class="step">
+        <button data-d="-1" data-u="${u}" aria-label="${unitName(u)} 減一">−</button><input id="u${u}" aria-describedby="h${u}" data-u="${u}" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0" value="${q}"><button data-d="1" data-u="${u}" aria-label="${unitName(u)} 加一">＋</button></div></div>`;
     }).join('');
+    renderHints();
   }
-  function groups(items, btn) {
+  /** 每格的庫存提示：沒輸入時顯示庫存，輸入後顯示要領幾本、庫存剩幾本 */
+  function renderHints() {
+    const s = SUBJECTS[sub].name, g = stageOf[sub];
+    SUBJECTS[sub].units.forEach(u => {
+      const q = draft.items[key(s, g, u)] || 0, have = usable(s, g, u), k = q ? fromStock(s, g, u, q) : 0;
+      $('h' + u).innerHTML = q ? `<b>${q > k ? `領 ${q - k}` : '不用領'}</b>・庫存剩 ${Math.max(0, have - k)}` : `庫存 ${have}`;
+    });
+  }
+  const useText = x => { const k = x.k || 0; return !k ? `領 <b>${x.q}</b>` : `需 ${x.q}，用庫存 ${k}，${x.q > k ? `領 <b>${x.q - k}</b>` : '<b>不用領</b>'}`; };
+  const deltaText = x => `<b>${x.q > 0 ? '＋' : '−'}${Math.abs(x.q)}</b>`;
+  function groups(items, btn, text = useText) {
     const m = new Map();
     items.forEach(x => { const k = x.s + '|' + x.g; if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
     return [...m.values()].map(a => {
       const i = SUBJECTS.findIndex(s => s.name === a[0].s);
       return `<div class="grp s${i}"><b>${a[0].s} ${a[0].g}</b><div class="chips">${a.map(x => {
-        const t = `${unitName(x.u)} × <b>${x.q}</b>`;
+        const t = `${unitName(x.u)}　${text(x)}`;
         return btn ? `<button data-go="${i}|${x.g}|${x.u}">${t}</button>` : `<span>${t}</span>`;
       }).join('')}</div></div>`;
     }).join('');
   }
   function renderCart() {
-    const it = draftItems(), n = sum(it);
-    $('cartTitle').textContent = it.length ? `本次領用：共 ${n} 份` : '本次領用';
-    $('cart').innerHTML = it.length ? groups(it, true) : '<p class="muted">選科目和階段，再輸入各單位的數量。可以換科目、換階段繼續輸入，最後一次儲存。</p>';
+    const it = draftItems(), n = getSum(it), need = sum(it);
+    $('cartTitle').textContent = it.length ? `實際要領用：共 ${n} 本` : '本次領用';
+    $('cart').innerHTML = it.length ? (need > n ? `<p class="muted" style="margin-top:0">需要 ${need} 本，其中 ${need - n} 本用庫存</p>` : '') + groups(it, true) : '<p class="muted">選科目和階段，再輸入各單位需要幾本，系統會先扣掉庫存，算出要領幾本。可以換科目、換階段繼續輸入，最後一次儲存。</p>';
     $('save').textContent = busy ? '儲存中…' : draft.editing ? '儲存修改' : '儲存領用';
     $('save').disabled = busy || !it.length; $('clear').disabled = busy || !it.length;
     $('jump').hidden = !it.length;
-    $('jump').innerHTML = `<span>共 ${n} 份</span><span>核對並儲存</span>`;
+    $('jump').innerHTML = `<span>要領 ${n} 本</span><span>核對並儲存</span>`;
     $('edit').hidden = !draft.editing;
     if (draft.editing) $('editText').textContent = `正在修改 ${draft.date} 的領用紀錄`;
   }
@@ -351,6 +412,47 @@
     $('recSubs').innerHTML = subButtons(sub);
     $('date').value = draft.date; $('note').value = draft.note;
     renderStages(); renderUnits(); renderCart();
+  }
+
+  /* ---------- 庫存：把數字改成實際有的本數，儲存時記成增減 ---------- */
+  let stockSub = 0, stockDraft = { id:newId(), items:{} };   // items：改成幾本
+  const stockStage = SUBJECTS.map(s => s.stages[0]);
+  const stockQty = (s, g, u) => { const v = stockDraft.items[key(s, g, u)]; return v === undefined ? inStock(s, g, u) : v; };
+  const ownStock = (s, g, u) => { const b = stock.find(b => b.id === stockDraft.id); return b ? sum(b.items.filter(x => x.s === s && x.g === g && x.u === u)) : 0; };
+  function stockChanges() {
+    const out = [];
+    SUBJECTS.forEach(s => s.stages.forEach(g => s.units.forEach(u => {
+      const v = stockDraft.items[key(s.name, g, u)], was = inStock(s.name, g, u) - ownStock(s.name, g, u);
+      if (v !== undefined && v !== was) out.push({ s:s.name, g, u, q:v - was, was });
+    })));
+    return out;
+  }
+  function renderStock(keepInputs) {
+    const s = SUBJECTS[stockSub], g = stockStage[stockSub], ch = stockChanges();
+    const stageSum = (s, g) => s.units.reduce((a, u) => a + stockQty(s.name, g, u), 0);
+    $('stock').className = 's' + stockSub;
+    $('stockSubs').innerHTML = subButtons(stockSub, s => `庫存 ${s.stages.reduce((a, g) => a + stageSum(s, g), 0).toLocaleString()}`);
+    $('stockStages').innerHTML = s.stages.map(x => { const n = stageSum(s, x); return `<button data-g="${x}" aria-pressed="${x === g}" class="${n ? 'has' : ''} ${x === g ? 'on' : ''}">${x}${n ? `<small>${n} 本</small>` : ''}</button>`; }).join('');
+    $('stockTitle').textContent = `${s.name} ${g}：目前庫存幾本`;
+    if (!keepInputs) $('stockUnits').innerHTML = s.units.map(u => `<div class="unit"><label for="k${u}">${unitName(u)}</label><div class="hint" id="kh${u}"></div><div class="step">
+      <button data-d="-1" data-u="${u}" aria-label="${unitName(u)} 庫存減一">−</button><input id="k${u}" data-u="${u}" aria-describedby="kh${u}" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0"><button data-d="1" data-u="${u}" aria-label="${unitName(u)} 庫存加一">＋</button></div></div>`).join('');
+    s.units.forEach(u => {
+      const v = stockQty(s.name, g, u), was = inStock(s.name, g, u), el = $('k' + u);
+      if (document.activeElement !== el || !keepInputs) el.value = v || '';
+      el.closest('.unit').classList.toggle('has', v !== 0);
+      $('kh' + u).innerHTML = v !== was ? `原本 ${was}，<b>${v > was ? '＋' : '−'}${Math.abs(v - was)}</b>` : '';
+    });
+    $('stockCartTitle').textContent = ch.length ? `有 ${ch.length} 項還沒儲存` : '更新庫存';
+    $('stockChanges').innerHTML = ch.length ? groups(ch, false, x => `${x.was} → <b>${x.was + x.q}</b>`) : '<p class="muted">把數字改成手邊實際有的本數，再按儲存。之後登記領用時，系統會自動扣庫存，不用再回來改。</p>';
+    $('stockJump').hidden = !ch.length;
+    $('stockJump').innerHTML = `<span>${ch.length} 項還沒儲存</span><span>核對並儲存</span>`;
+    $('stockSave').textContent = busy ? '儲存中…' : '儲存庫存';
+    $('stockSave').disabled = $('stockClear').disabled = busy || !ch.length;
+  }
+  function setStock(u, v) {
+    const s = SUBJECTS[stockSub].name, g = stockStage[stockSub];
+    stockDraft.items[key(s, g, u)] = Math.min(MAX, Math.max(0, Math.floor(Number(v)) || 0));
+    renderStock(true);
   }
 
   /* ---------- 畫面：統計 ---------- */
@@ -362,36 +464,44 @@
     return [$('from').value, $('to').value];
   }
   function totals() {
-    const [a, b] = range(), t = {};
+    const [a, b] = view === 'stock' ? ['', ''] : range(), t = {};
     const add = (k, q) => { t[k] = (t[k] || 0) + q; };
+    const count = i => { add(i.s, i.q); add(i.s + '|' + i.g, i.q); add(key(i.s, i.g, i.u), i.q); add(i.s + '||' + i.u, i.q); };
+    if (view === 'stock') {
+      Object.entries(onHand).forEach(([k, q]) => { const [s, g, u] = k.split('|'); count({ s, g, u, q }); });
+      return t;
+    }
     batches.forEach(x => {
       if ((a && x.date < a) || (b && x.date > b)) return;
-      x.items.forEach(i => { add(i.s, i.q); add(i.s + '|' + i.g, i.q); add(key(i.s, i.g, i.u), i.q); add(i.s + '||' + i.u, i.q); });
+      x.items.forEach(i => { const k = i.k || 0; count({ ...i, q:view === 'need' ? i.q : view === 'used' ? k : i.q - k }); });
     });
     return t;
   }
-  const rangeText = () => { const [a, b] = range(); return a || b ? `${a || '最早'} 到 ${b || '最新'}` : '全部日期'; };
+  const VIEWS = { get:'實際領用', need:'需要', used:'用庫存', stock:'目前庫存' };
+  const rangeText = () => { if (view === 'stock') return today(); const [a, b] = range(); return a || b ? `${a || '最早'} 到 ${b || '最新'}` : '全部日期'; };
   function renderStat() {
     const t = totals(), s = SUBJECTS[statSub], [a, b] = range();
     if (period !== 'custom') { $('from').value = a; $('to').value = b; }
     document.querySelectorAll('[data-p]').forEach(x => { x.classList.toggle('on', x.dataset.p === period); x.setAttribute('aria-pressed', x.dataset.p === period); });
-    $('statSubs').innerHTML = subButtons(statSub, s => `${(t[s.name] || 0).toLocaleString()} 份`);
+    $('period').hidden = view === 'stock';
+    document.querySelectorAll('[data-v]').forEach(x => { x.classList.toggle('on', x.dataset.v === view); x.setAttribute('aria-pressed', x.dataset.v === view); });
+    $('statSubs').innerHTML = subButtons(statSub, s => `${(t[s.name] || 0).toLocaleString()} 本`);
     $('statCard').className = 'card s' + statSub;
-    $('printHead').textContent = `${s.name}教材領用統計（${rangeText()}）`;
+    $('printHead').textContent = `${s.name}教材${VIEWS[view]}數量（${rangeText()}）`;
     const rows = s.stages.filter(g => !$('onlyUsed').checked || t[s.name + '|' + g]);
-    const cell = q => q ? `<td class="n">${q}</td>` : '<td class="z">0</td>';
+    const cell = q => q ? `<td class="${q < 0 ? 'neg' : 'n'}">${q}</td>` : '<td class="z">0</td>';
     $('table').innerHTML = rows.length ? `<table><thead><tr><th scope="col">階段</th><th scope="col">小計</th>${s.units.map(u => `<th scope="col">${u}～<br>${u + 9}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(g => `<tr><th scope="row">${g}</th><td class="sum">${t[s.name + '|' + g] || 0}</td>${s.units.map(u => cell(t[key(s.name, g, u)])).join('')}</tr>`).join('')}</tbody>
       <tfoot><tr><th scope="row">合計</th><td>${t[s.name] || 0}</td>${s.units.map(u => `<td>${t[s.name + '||' + u] || 0}</td>`).join('')}</tr></tfoot></table>`
-      : '<div class="empty">這段期間沒有領用紀錄</div>';
+      : '<div class="empty">沒有符合的數量</div>';
   }
 
   /* ---------- 畫面：紀錄、設定 ---------- */
   function renderLog() {
     // 同一天的，後登記的排前面
-    const list = batches.map((b, i) => [b, i]).sort((x, y) => x[0].date === y[0].date ? y[1] - x[1] : x[0].date < y[0].date ? 1 : -1).map(x => x[0]);
-    $('logList').innerHTML = list.slice(0, logN).map(b => `<div class="batch"><div class="top"><div><strong>${b.date}</strong>　共 ${sum(b.items)} 份${b.note ? `<div class="muted">${esc(b.note)}</div>` : ''}</div>
-      <button class="btn" data-edit="${esc(b.id)}">修改</button><button class="btn red" data-del="${esc(b.id)}">刪除</button></div>${groups(b.items)}</div>`).join('')
+    const list = [...batches.map((b, i) => [b, i]), ...stock.map((b, i) => [b, i, true])].sort((x, y) => x[0].date === y[0].date ? y[1] - x[1] : x[0].date < y[0].date ? 1 : -1);
+    $('logList').innerHTML = list.slice(0, logN).map(([b, , adj]) => `<div class="batch"><div class="top"><div><strong>${b.date}</strong>　${adj ? '庫存調整' : `領用 ${getSum(b.items)} 本`}${b.note ? `<div class="muted">${esc(b.note)}</div>` : ''}</div>
+      ${adj ? '' : `<button class="btn" data-edit="${esc(b.id)}">修改</button>`}<button class="btn red" data-del="${esc(b.id)}">刪除</button></div>${groups(b.items, false, adj ? deltaText : useText)}</div>`).join('')
       || '<div class="card empty">還沒有領用紀錄。到「領用」頁登記第一筆。</div>';
     $('more').hidden = list.length <= logN;
   }
@@ -403,19 +513,21 @@
   function renderSet() {
     $('cloudOff').hidden = cloud(); $('cloudOn').hidden = !cloud();
     $('cloudText').textContent = !cloud() ? '目前資料只存在這台裝置的瀏覽器。連接 Google 試算表後，電腦、手機、平板會看到同一份資料。設定步驟請看 materials/README.md。'
-      : bad.length ? `試算表第 ${bad.slice(0, 10).join('、')}${bad.length > 10 ? ' …' : ''} 列的內容看不懂，沒有列入統計。請檢查日期、科目、階段、單位、數量。`
+      : bad.length ? `試算表裡有內容看不懂（${bad.slice(0, 10).map(x => typeof x === 'number' ? `第 ${x} 列` : x).join('、')}${bad.length > 10 ? ' …' : ''}），沒有列入統計。請檢查日期、科目、階段、單位、數量。`
       : '已連接試算表，每次儲存都會直接寫進去。';
   }
-  function renderAll() { renderRec(); renderStat(); renderLog(); renderSet(); renderStatus(); }
+  function renderAll() { renderRec(); renderStock(); renderStat(); renderLog(); renderSet(); renderStatus(); }
   function show(t) {
     tab = t;
-    ['rec', 'stat', 'log', 'set'].forEach(x => { $(x).hidden = x !== t; });
+    ['rec', 'stock', 'stat', 'log', 'set'].forEach(x => { $(x).hidden = x !== t; });
     document.querySelectorAll('#nav button').forEach(b => { b.classList.toggle('on', b.dataset.tab === t); if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     if (t === 'set') renderSet();
     window.scrollTo(0, 0);
   }
 
   /* ---------- 操作 ---------- */
+  // 注音／全形輸入法打出的數字也接受
+  const digits = v => v.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');
   const on = (id, ev, sel, fn) => $(id).addEventListener(ev, e => { const t = e.target.closest(sel); if (t) fn(t, e); });
   on('nav', 'click', 'button', b => show(b.dataset.tab));
   on('recSubs', 'click', 'button', b => { sub = +b.dataset.i; renderRec(); });
@@ -425,8 +537,7 @@
     $('u' + u).value = setQty(u, (draft.items[k] || 0) + +b.dataset.d) || '';
   });
   on('units', 'input', 'input', i => {
-    // 注音／全形輸入法打出的數字也接受
-    const v = i.value.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');
+    const v = digits(i.value);
     if (v !== i.value) i.value = v;
     setQty(+i.dataset.u, v);
   });
@@ -439,41 +550,62 @@
     const [i, g, u] = b.dataset.go.split('|');
     sub = +i; stageOf[sub] = g; renderRec(); $('u' + u).focus();
   });
+  on('stockSubs', 'click', 'button', b => { stockSub = +b.dataset.i; renderStock(); });
+  on('stockStages', 'click', 'button', b => { stockStage[stockSub] = b.dataset.g; renderStock(); });
+  on('stockUnits', 'click', 'button', b => { const u = +b.dataset.u; setStock(u, stockQty(SUBJECTS[stockSub].name, stockStage[stockSub], u) + +b.dataset.d); });
+  on('stockUnits', 'input', 'input', i => { const v = digits(i.value); if (v !== i.value) i.value = v; setStock(+i.dataset.u, v); });
+  on('stockUnits', 'focusin', 'input', i => i.select());
+  on('stockUnits', 'keydown', 'input', (i, e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const n = $('k' + (+i.dataset.u + 10)); if (n) n.focus(); else i.blur();
+  });
+  $('stockJump').onclick = () => $('stockCart').scrollIntoView({ behavior:'smooth' });
+  $('stockClear').onclick = () => { if (confirm('放棄還沒儲存的庫存變更？')) { stockDraft = { id:newId(), items:{} }; renderStock(); } };
+  $('stockSave').onclick = async () => {
+    const items = stockChanges(); if (!items.length) return;
+    $('stock').inert = true;
+    const batch = { id:stockDraft.id, date:today(), note:$('stockNote').value.trim(), items };
+    const ok = await commit('saveStock', { batch }, '庫存已更新');
+    $('stock').inert = false;
+    if (ok) { stockDraft = { id:newId(), items:{} }; $('stockNote').value = ''; renderAll(); }
+  };
+  window.addEventListener('beforeunload', e => { if (stockChanges().length) e.preventDefault(); });
   $('date').onchange = e => { draft.date = e.target.value; saveDraft(); };
   $('note').oninput = e => { draft.note = e.target.value; saveDraft(); };
   $('jump').onclick = () => $('cartCard').scrollIntoView({ behavior:'smooth' });
   $('clear').onclick = () => { if (confirm('清空本次輸入的數量？')) { draft.items = {}; saveDraft(); renderRec(); } };
   $('editCancel').onclick = () => { if (!busy) { draft = blank(); saveDraft(); renderRec(); } };
   $('save').onclick = async () => {
-    const items = draftItems(), editing = draft.editing;
+    const items = draftItems(), editing = draft.editing, n = getSum(items);
     if (!items.length) return;
     if (!draft.date) { toast('請選領用日期', true); return; }
     $('rec').inert = true;   // 儲存期間不讓輸入，免得剛打的數字被清掉
-    const ok = await commit('save', { batches:[{ id:draft.id, date:draft.date, note:draft.note.trim(), items }] }, `已儲存，共 ${sum(items)} 份`);
+    const ok = await commit('save', { batches:[{ id:draft.id, date:draft.date, note:draft.note.trim(), items }] }, n ? `已儲存，實際領用 ${n} 本` : '已儲存，全部用庫存，不用領');
     $('rec').inert = false;
     if (ok) { draft = blank(); saveDraft(); renderRec(); if (editing) show('log'); else window.scrollTo(0, 0); }
   };
 
-  document.querySelector('.period').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { period = b.dataset.p; renderStat(); } });
+  $('period').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { period = b.dataset.p; renderStat(); } });
   $('from').onchange = $('to').onchange = () => { period = 'custom'; renderStat(); };
   on('statSubs', 'click', 'button', b => { statSub = +b.dataset.i; renderStat(); });
   $('onlyUsed').onchange = renderStat;
+  on('views', 'click', 'button', b => { view = b.dataset.v; renderStat(); });
   $('print').onclick = () => window.print();
   $('csv').onclick = () => {
     // 小計放在單位前面，單位數較少的科目（運筆）後面留空白
-    const t = totals(), out = [['期間', rangeText()], ['科目', '階段', '小計', ...SUBJECTS[0].units.map(unitName)]];
+    const t = totals(), out = [[VIEWS[view], rangeText()], ['科目', '階段', '小計', ...SUBJECTS[0].units.map(unitName)]];
     SUBJECTS.forEach(s => {
       s.stages.forEach(g => out.push([s.name, g, t[s.name + '|' + g] || 0, ...s.units.map(u => t[key(s.name, g, u)] || 0)]));
       out.push([s.name, '合計', t[s.name] || 0, ...s.units.map(u => t[s.name + '||' + u] || 0)]);
     });
-    download(`教材領用統計_${today()}.csv`, '\ufeff' + out.map(r => r.join(',')).join('\r\n'), 'text/csv');
+    download(`教材${VIEWS[view]}_${today()}.csv`, '\ufeff' + out.map(r => r.join(',')).join('\r\n'), 'text/csv');
   };
 
   on('logList', 'click', 'button', async b => {
     if (busy) return;
-    const x = batches.find(x => x.id === (b.dataset.edit || b.dataset.del)); if (!x) return;
+    const id = b.dataset.edit || b.dataset.del, use = batches.find(x => x.id === id), x = use || stock.find(x => x.id === id); if (!x) return;
     if (b.dataset.del) {
-      if (confirm(`刪除 ${x.date} 的領用紀錄（共 ${sum(x.items)} 份）？`)) {
+      if (confirm(use ? `刪除 ${x.date} 的領用紀錄（領用 ${getSum(x.items)} 本）？用掉的庫存會加回去。` : `刪除 ${x.date} 的庫存調整？庫存會變回調整前的數量。`)) {
         const ok = await commit('delete', { id:x.id }, '已刪除');
         if (ok && draft.editing && draft.id === x.id) { draft = blank(); saveDraft(); renderRec(); }
       }
@@ -493,11 +625,11 @@
   async function connect(api, pin) {
     if (busy) return;
     if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) { toast('網址不對，應該是 https://script.google.com/ 開頭、/exec 結尾', true); return; }
-    const c = { api, pin }, mine = read(K.local, []);
+    const c = { api, pin }, mine = load(K.local), count = mine.batches.length + mine.stock.length;
     busy = true; $('connect').disabled = true; $('connect').textContent = '連線中…';
     try {
       let r = await call('data', {}, c), moved = false;
-      if (mine.length && confirm(`這台裝置上有 ${mine.length} 筆領用紀錄，要一起上傳到試算表嗎？`)) { r = await call('save', { batches:mine }, c); moved = true; }
+      if (count && confirm(`這台裝置上有 ${count} 筆紀錄，要一起上傳到試算表嗎？`)) { r = await call(...importArgs(mine), c); moved = true; }
       cfg = c; write(K.cfg, cfg); seq++; gotCloud(r);
       if (moved) localStorage.removeItem(K.local);
       toast('已連線並同步');
@@ -509,23 +641,24 @@
   $('disconnect').onclick = () => {
     if (busy || !confirm('中斷連線？試算表裡的資料不會被刪除，但這台裝置會看不到。')) return;
     cfg = {}; bad = []; seq++; localStorage.removeItem(K.cfg); localStorage.removeItem(K.cache);
-    batches = read(K.local, []); renderAll();
+    useData(load(K.local)); renderAll();
   };
   $('copy').onclick = async () => {
     const link = location.href.split('#')[0] + '#' + new URLSearchParams({ api:cfg.api, pin:cfg.pin });
     try { await navigator.clipboard.writeText(link); toast('已複製。連結裡有密碼，請勿公開張貼'); } catch (e) { prompt('複製這個連結：', link); }
   };
-  $('backup').onclick = () => download(`教材領用備份_${today()}.json`, JSON.stringify({ app:'materials', batches }, null, 1), 'application/json');
+  $('backup').onclick = () => download(`教材領用備份_${today()}.json`, JSON.stringify({ app:'materials', batches, stock }, null, 1), 'application/json');
   $('restore').onclick = () => $('file').click();
   $('file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     let d; try { d = JSON.parse(await f.text()); } catch (err) { /* 下面會提示 */ }
     e.target.value = '';
-    if (!d || d.app !== 'materials' || !Array.isArray(d.batches) || !d.batches.length || !d.batches.every(validBatch)) { toast('這不是教材領用的備份檔，或檔案裡沒有紀錄', true); return; }
-    if (confirm(`還原備份檔裡的 ${d.batches.length} 筆紀錄？`)) commit('save', { batches:d.batches }, '已還原');
+    if (!d || d.app !== 'materials' || !Array.isArray(d.batches) || !(d.batches.length + (d.stock = d.stock || []).length) || !d.batches.every(b => validBatch(b)) || !d.stock.every(b => validBatch(b, true))) { toast('這不是教材領用的備份檔，或檔案裡沒有紀錄', true); return; }
+    if (confirm(`還原備份檔裡的 ${d.batches.length + d.stock.length} 筆紀錄？`)) commit(...importArgs({ batches:d.batches, stock:d.stock }), '已還原');
   };
 
   /* ---------- 開始 ---------- */
+  useData(load(cloud() ? K.cache : K.local));
   renderAll(); show('rec');
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.get('api')) {

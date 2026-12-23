@@ -137,6 +137,11 @@
     <div class="subs" id="recSubs"></div>
     <div class="rec">
       <div>
+        <div class="card">
+          <h2><label for="quick">快速輸入</label></h2>
+          <div class="row" style="flex-wrap:nowrap"><input type="text" id="quick" style="margin:0;flex:1" placeholder="例如 G21-100.3" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-describedby="quickHint"><button class="btn pri" id="quickAdd" style="flex:none">加入</button></div>
+          <div class="row" style="justify-content:space-between;margin-top:8px"><div class="muted" id="quickHint" style="flex:1" aria-live="polite"></div><button class="btn" id="quickUndo" hidden>復原</button></div>
+        </div>
         <div class="card"><h2>階段</h2><div class="stages" id="stages"></div></div>
         <div class="card"><h2 id="unitTitle"></h2><div class="units" id="units"></div></div>
       </div>
@@ -352,7 +357,7 @@
     const k = key(SUBJECTS[sub].name, stageOf[sub], u);
     q = Math.min(MAX, Math.max(0, Math.floor(Number(q)) || 0));
     if (q) draft.items[k] = q; else delete draft.items[k];
-    saveDraft();
+    saveDraft(); undoItems = null; renderQuick();
     $('u' + u).closest('.unit').classList.toggle('has', q > 0);
     renderStages(); renderHints(); renderCart();
     return q;
@@ -413,7 +418,55 @@
     $('rec').className = 's' + sub;
     $('recSubs').innerHTML = subButtons(sub);
     $('date').value = draft.date; $('note').value = draft.note;
-    renderStages(); renderUnits(); renderCart();
+    renderStages(); renderUnits(); renderCart(); renderQuick();
+  }
+
+  /* ---------- 快速輸入：「G21-100.3」= 目前科目 G 階段，21～100 每個單位各 3 本 ---------- */
+  const ALL_STAGES = [...new Set(SUBJECTS.flatMap(s => s.stages))].sort((a, b) => b.length - a.length);   // 長的先比對，ZIII 才不會被當成 ZI
+  const QUICK = new RegExp(`^(數學|國語|英文|運筆)?(${ALL_STAGES.join('|')})?(\\d+)(?:[-~到至](\\d+))?(?:[.*X×各](\\d+))?[次本]?$`);
+  /** 回傳 {list:[{i 科目, g, units, q}]} 或 {error} */
+  function parseQuick(text) {
+    // 全形轉半形；數量前面用空格也可以（G21-100 3）
+    const t = text.normalize('NFKC').toUpperCase().replace(/[。・]/g, '.').replace(/[–—−〜]/g, '-').trim()
+      .replace(/\s*([-~到至.*X×各])\s*(?=\d)/g, '$1').replace(/([A-Z學語文筆])\s+(?=[A-Z\d])/g, '$1').replace(/(\d)\s+(?=\d+\s*[次本]?\s*(?:[,、;\n]|$))/g, '$1.').replace(/\s+(?=[次本])/g, '');
+    const list = [];
+    for (const part of t.split(/[,、;\s]+/).filter(Boolean)) {
+      const m = part.match(QUICK);
+      if (!m) return { error:`看不懂「${part}」，請打成 G21-100.3 這樣` };
+      const g = m[2] || stageOf[sub];
+      let i = m[1] ? SUBJECTS.findIndex(s => s.name === m[1]) : sub;
+      if (!m[1] && !SUBJECTS[i].stages.includes(g)) {   // 只有一科有的階段（例如 ZI、XP）直接換到那一科
+        const has = SUBJECTS.filter(s => s.stages.includes(g));
+        if (has.length === 1) i = SUBJECTS.indexOf(has[0]);
+      }
+      const s = SUBJECTS[i], a = +m[3], b = m[4] ? +m[4] : a + 9, q = m[5] === undefined ? 1 : +m[5], max = s.units.length * 10;
+      if (!s.stages.includes(g)) return { error:`${s.name}沒有 ${g} 階段` };
+      if (a % 10 !== 1 || b % 10 !== 0 || b < a) return { error:`${a}～${b} 不是完整的單位，要從 1、11、21… 開始，到 10、20、30… 結束` };
+      if (b > max) return { error:`${s.name}每個階段只到 ${max}` };
+      if (q < 1 || q > MAX) return { error:`數量要在 1 到 ${MAX} 之間` };
+      list.push({ i, g, a, b, q, units:s.units.filter(u => u >= a && u < b) });
+    }
+    return { list };
+  }
+  let undoItems = null;
+  function renderQuick() {
+    const v = $('quick').value.trim(), p = v ? parseQuick(v) : null, el = $('quickHint');
+    $('quickAdd').disabled = busy || !p || !!p.error;
+    $('quickUndo').hidden = !undoItems || !!v;
+    el.style.color = p && p.error ? 'var(--red)' : '';
+    if (!p) el.textContent = undoItems ? '已加入，可以繼續輸入下一筆' : '階段＋號碼範圍＋點＋數量。一次打很多筆時用逗號隔開。';
+    else if (p.error) el.textContent = p.error;
+    else el.textContent = p.list.map(x => `${SUBJECTS[x.i].name} ${x.g}：${x.a}～${x.b}，${x.units.length} 個單位各 ${x.q} 本`).join('；')
+      + (p.list.some(x => x.units.some(u => draft.items[key(SUBJECTS[x.i].name, x.g, u)])) ? '（已填過的會往上加）' : '');
+  }
+  function applyQuick() {
+    const p = $('quick').value.trim() ? parseQuick($('quick').value) : { error:1 };
+    if (busy || p.error) return;
+    undoItems = { ...draft.items };
+    p.list.forEach(x => x.units.forEach(u => { const k = key(SUBJECTS[x.i].name, x.g, u); draft.items[k] = Math.min(MAX, (draft.items[k] || 0) + x.q); }));
+    const last = p.list[p.list.length - 1];
+    sub = last.i; stageOf[sub] = last.g;
+    $('quick').value = ''; saveDraft(); renderRec();
   }
 
   /* ---------- 庫存：把數字改成實際有的本數，儲存時記成增減 ---------- */
@@ -533,7 +586,11 @@
   const on = (id, ev, sel, fn) => $(id).addEventListener(ev, e => { const t = e.target.closest(sel); if (t) fn(t, e); });
   on('nav', 'click', 'button', b => show(b.dataset.tab));
   on('recSubs', 'click', 'button', b => { sub = +b.dataset.i; renderRec(); });
-  on('stages', 'click', 'button', b => { stageOf[sub] = b.dataset.g; renderStages(); renderUnits(); });
+  on('stages', 'click', 'button', b => { stageOf[sub] = b.dataset.g; renderStages(); renderUnits(); renderQuick(); });
+  $('quick').oninput = renderQuick;
+  $('quick').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); applyQuick(); } };
+  $('quickAdd').onclick = applyQuick;
+  $('quickUndo').onclick = () => { draft.items = undoItems; undoItems = null; saveDraft(); renderRec(); };
   on('units', 'click', 'button', b => {
     const u = +b.dataset.u, k = key(SUBJECTS[sub].name, stageOf[sub], u);
     $('u' + u).value = setQty(u, (draft.items[k] || 0) + +b.dataset.d) || '';
@@ -575,8 +632,8 @@
   $('date').onchange = e => { draft.date = e.target.value; saveDraft(); };
   $('note').oninput = e => { draft.note = e.target.value; saveDraft(); };
   $('jump').onclick = () => $('cartCard').scrollIntoView({ behavior:'smooth' });
-  $('clear').onclick = () => { if (confirm('清空本次輸入的數量？')) { draft.items = {}; saveDraft(); renderRec(); } };
-  $('editCancel').onclick = () => { if (!busy) { draft = blank(); saveDraft(); renderRec(); } };
+  $('clear').onclick = () => { if (confirm('清空本次輸入的數量？')) { draft.items = {}; undoItems = null; saveDraft(); renderRec(); } };
+  $('editCancel').onclick = () => { if (!busy) { draft = blank(); undoItems = null; saveDraft(); renderRec(); } };
   $('save').onclick = async () => {
     const items = draftItems(), editing = draft.editing, n = getSum(items);
     if (!items.length) return;
@@ -584,7 +641,7 @@
     $('rec').inert = true;   // 儲存期間不讓輸入，免得剛打的數字被清掉
     const ok = await commit('save', { batches:[{ id:draft.id, date:draft.date, note:draft.note.trim(), items }] }, n ? `已儲存，實際領用 ${n} 本` : '已儲存，全部用庫存，不用領');
     $('rec').inert = false;
-    if (ok) { draft = blank(); saveDraft(); renderRec(); if (editing) show('log'); else window.scrollTo(0, 0); }
+    if (ok) { draft = blank(); undoItems = null; saveDraft(); renderRec(); if (editing) show('log'); else window.scrollTo(0, 0); }
   };
 
   $('period').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { period = b.dataset.p; renderStat(); } });
@@ -609,7 +666,7 @@
     if (b.dataset.del) {
       if (confirm(use ? `刪除 ${x.date} 的領用紀錄（領用 ${getSum(x.items)} 本）？用掉的庫存會加回去。` : `刪除 ${x.date} 的庫存調整？庫存會變回調整前的數量。`)) {
         const ok = await commit('delete', { id:x.id }, '已刪除');
-        if (ok && draft.editing && draft.id === x.id) { draft = blank(); saveDraft(); renderRec(); }
+        if (ok && draft.editing && draft.id === x.id) { draft = blank(); undoItems = null; saveDraft(); renderRec(); }
       }
       return;
     }
@@ -617,6 +674,7 @@
     const items = {};
     x.items.forEach(i => { const k = key(i.s, i.g, i.u); items[k] = (items[k] || 0) + i.q; });
     draft = { id:x.id, date:x.date, note:x.note || '', items, editing:true };
+    undoItems = null;
     sub = SUBJECTS.findIndex(s => s.name === x.items[0].s); stageOf[sub] = x.items[0].g;
     saveDraft(); renderRec(); show('rec');
   });

@@ -19,6 +19,7 @@
 | `admin.html` | 名單管理：在網頁上新增、修改、刪除小孩 |
 | `labels.html` | 列印小孩 QR Code、點數 QR Code，以及產生「手機設定 QR」 |
 | `inventory.html`、`inventory/` | 教具進銷存報表：記帳、庫存、月報表；可連 Google 試算表讓電腦手機同步（見 `inventory/README.md`） |
+| `materials/` | 教材領用管理：登記數學、國語、英文、運筆教材領用數量，統計各階段單位（見 [`materials/README.md`](materials/README.md)） |
 
 ---
 

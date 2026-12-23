@@ -160,6 +160,12 @@
     <div class="subs" id="stockSubs"></div>
     <div class="rec">
       <div>
+        <div class="card">
+          <h2><label for="sQuick">快速輸入</label></h2>
+          <input type="text" id="sQuick" style="margin:0" placeholder="例如 G21-100.3" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-describedby="sQuickHint">
+          <div class="muted" id="sQuickHint" style="margin:8px 0" aria-live="polite"></div>
+          <div class="row"><button class="btn pri" id="sQuickSet">改成這個數量</button><button class="btn" id="sQuickAdd">再加這些</button><button class="btn" id="sQuickUndo" hidden>復原</button></div>
+        </div>
         <div class="card"><h2>階段</h2><div class="stages" id="stockStages"></div></div>
         <div class="card"><h2 id="stockTitle"></h2><div class="units" id="stockUnits"></div></div>
       </div>
@@ -425,7 +431,7 @@
   const ALL_STAGES = [...new Set(SUBJECTS.flatMap(s => s.stages))].sort((a, b) => b.length - a.length);   // 長的先比對，ZIII 才不會被當成 ZI
   const QUICK = new RegExp(`^(數學|國語|英文|運筆)?(${ALL_STAGES.join('|')})?(\\d+)(?:[-~到至](\\d+))?(?:[.*X×各](\\d+))?[次本]?$`);
   /** 回傳 {list:[{i 科目, g, units, q}]} 或 {error} */
-  function parseQuick(text) {
+  function parseQuick(text, cur = sub, curStage = stageOf[sub], min = 1) {
     // 全形轉半形；數量前面用空格也可以（G21-100 3）
     const t = text.normalize('NFKC').toUpperCase().replace(/[。・]/g, '.').replace(/[–—−〜]/g, '-').trim()
       .replace(/\s*([-~到至.*X×各])\s*(?=\d)/g, '$1').replace(/([A-Z學語文筆])\s+(?=[A-Z\d])/g, '$1').replace(/(\d)\s+(?=\d+\s*[次本]?\s*(?:[,、;\n]|$))/g, '$1.').replace(/\s+(?=[次本])/g, '');
@@ -433,8 +439,8 @@
     for (const part of t.split(/[,、;\s]+/).filter(Boolean)) {
       const m = part.match(QUICK);
       if (!m) return { error:`看不懂「${part}」，請打成 G21-100.3 這樣` };
-      const g = m[2] || stageOf[sub];
-      let i = m[1] ? SUBJECTS.findIndex(s => s.name === m[1]) : sub;
+      const g = m[2] || curStage;
+      let i = m[1] ? SUBJECTS.findIndex(s => s.name === m[1]) : cur;
       if (!m[1] && !SUBJECTS[i].stages.includes(g)) {   // 只有一科有的階段（例如 ZI、XP）直接換到那一科
         const has = SUBJECTS.filter(s => s.stages.includes(g));
         if (has.length === 1) i = SUBJECTS.indexOf(has[0]);
@@ -443,11 +449,12 @@
       if (!s.stages.includes(g)) return { error:`${s.name}沒有 ${g} 階段` };
       if (a % 10 !== 1 || b % 10 !== 0 || b < a) return { error:`${a}～${b} 不是完整的單位，要從 1、11、21… 開始，到 10、20、30… 結束` };
       if (b > max) return { error:`${s.name}每個階段只到 ${max}` };
-      if (q < 1 || q > MAX) return { error:`數量要在 1 到 ${MAX} 之間` };
+      if (q < min || q > MAX) return { error:`數量要在 ${min} 到 ${MAX} 之間` };
       list.push({ i, g, a, b, q, units:s.units.filter(u => u >= a && u < b) });
     }
     return { list };
   }
+  const quickText = list => list.map(x => `${SUBJECTS[x.i].name} ${x.g}：${x.a}～${x.b}，${x.units.length} 個單位各 ${x.q} 本`).join('；');
   let undoItems = null;
   function renderQuick() {
     const v = $('quick').value.trim(), p = v ? parseQuick(v) : null, el = $('quickHint');
@@ -456,7 +463,7 @@
     el.style.color = p && p.error ? 'var(--red)' : '';
     if (!p) el.textContent = undoItems ? '已加入，可以繼續輸入下一筆' : '階段＋號碼範圍＋點＋數量。一次打很多筆時用逗號隔開。';
     else if (p.error) el.textContent = p.error;
-    else el.textContent = p.list.map(x => `${SUBJECTS[x.i].name} ${x.g}：${x.a}～${x.b}，${x.units.length} 個單位各 ${x.q} 本`).join('；')
+    else el.textContent = quickText(p.list)
       + (p.list.some(x => x.units.some(u => draft.items[key(SUBJECTS[x.i].name, x.g, u)])) ? '（已填過的會往上加）' : '');
   }
   function applyQuick() {
@@ -503,11 +510,37 @@
     $('stockJump').innerHTML = `<span>${ch.length} 項還沒儲存</span><span>核對並儲存</span>`;
     $('stockSave').textContent = busy ? '儲存中…' : '儲存庫存';
     $('stockSave').disabled = $('stockClear').disabled = busy || !ch.length;
+    renderStockQuick();
   }
   function setStock(u, v) {
     const s = SUBJECTS[stockSub].name, g = stockStage[stockSub];
+    stockUndo = null;   // 手動改過就不能復原，免得蓋掉
     stockDraft.items[key(s, g, u)] = Math.min(MAX, Math.max(0, Math.floor(Number(v)) || 0));
     renderStock(true);
+  }
+
+  /* 庫存頁的快速輸入：盤點用「改成」，多領放回用「再加」 */
+  let stockUndo = null;
+  const parseStock = () => parseQuick($('sQuick').value, stockSub, stockStage[stockSub], 0);
+  function renderStockQuick() {
+    const v = $('sQuick').value.trim(), p = v ? parseStock() : null, el = $('sQuickHint'), ok = !busy && p && !p.error;
+    $('sQuickSet').disabled = !ok;
+    $('sQuickAdd').disabled = !ok || !p.list.some(x => x.q);
+    $('sQuickUndo').hidden = !stockUndo || !!v;
+    el.style.color = p && p.error ? 'var(--red)' : '';
+    el.textContent = !p ? (stockUndo ? '已填入，記得按「儲存庫存」' : '階段＋號碼範圍＋點＋數量。一次打很多筆時用逗號隔開。') : p.error || quickText(p.list);
+  }
+  function applyStockQuick(add) {
+    const p = $('sQuick').value.trim() ? parseStock() : { error:1 };
+    if (busy || p.error) return;
+    stockUndo = { ...stockDraft.items };
+    p.list.forEach(x => x.units.forEach(u => {
+      const s = SUBJECTS[x.i].name;
+      stockDraft.items[key(s, x.g, u)] = Math.min(MAX, Math.max(0, (add ? stockQty(s, x.g, u) : 0) + x.q));
+    }));
+    const last = p.list[p.list.length - 1];
+    stockSub = last.i; stockStage[stockSub] = last.g;
+    $('sQuick').value = ''; renderStock();
   }
 
   /* ---------- 畫面：統計 ---------- */
@@ -611,6 +644,11 @@
   });
   on('stockSubs', 'click', 'button', b => { stockSub = +b.dataset.i; renderStock(); });
   on('stockStages', 'click', 'button', b => { stockStage[stockSub] = b.dataset.g; renderStock(); });
+  $('sQuick').oninput = renderStockQuick;
+  $('sQuick').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); applyStockQuick(false); } };
+  $('sQuickSet').onclick = () => applyStockQuick(false);
+  $('sQuickAdd').onclick = () => applyStockQuick(true);
+  $('sQuickUndo').onclick = () => { stockDraft.items = stockUndo; stockUndo = null; renderStock(); };
   on('stockUnits', 'click', 'button', b => { const u = +b.dataset.u; setStock(u, stockQty(SUBJECTS[stockSub].name, stockStage[stockSub], u) + +b.dataset.d); });
   on('stockUnits', 'input', 'input', i => { const v = digits(i.value); if (v !== i.value) i.value = v; setStock(+i.dataset.u, v); });
   on('stockUnits', 'focusin', 'input', i => i.select());
@@ -619,14 +657,14 @@
     const n = $('k' + (+i.dataset.u + 10)); if (n) n.focus(); else i.blur();
   });
   $('stockJump').onclick = () => $('stockCart').scrollIntoView({ behavior:'smooth' });
-  $('stockClear').onclick = () => { if (confirm('放棄還沒儲存的庫存變更？')) { stockDraft = { id:newId(), items:{} }; renderStock(); } };
+  $('stockClear').onclick = () => { if (confirm('放棄還沒儲存的庫存變更？')) { stockDraft = { id:newId(), items:{} }; stockUndo = null; renderStock(); } };
   $('stockSave').onclick = async () => {
     const items = stockChanges(); if (!items.length) return;
     $('stock').inert = true;
     const batch = { id:stockDraft.id, date:today(), note:$('stockNote').value.trim(), items };
     const ok = await commit('saveStock', { batch }, '庫存已更新');
     $('stock').inert = false;
-    if (ok) { stockDraft = { id:newId(), items:{} }; $('stockNote').value = ''; renderAll(); }
+    if (ok) { stockDraft = { id:newId(), items:{} }; stockUndo = null; $('stockNote').value = ''; renderAll(); }
   };
   window.addEventListener('beforeunload', e => { if (stockChanges().length) e.preventDefault(); });
   $('date').onchange = e => { draft.date = e.target.value; saveDraft(); };

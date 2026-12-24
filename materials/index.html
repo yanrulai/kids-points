@@ -137,12 +137,12 @@
     <div class="subs" id="recSubs"></div>
     <div class="rec">
       <div>
+        <div class="card"><h2>階段</h2><div class="stages" id="stages"></div></div>
         <div class="card">
-          <h2><label for="quick">快速輸入</label></h2>
-          <div class="row" style="flex-wrap:nowrap"><input type="text" id="quick" style="margin:0;flex:1" placeholder="例如 G21-100.3" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-describedby="quickHint"><button class="btn pri" id="quickAdd" style="flex:none">加入</button></div>
+          <h2><label for="quick" id="quickTitle"></label></h2>
+          <div class="row" style="flex-wrap:nowrap"><input type="text" id="quick" style="margin:0;flex:1" placeholder="例如 21-100.3" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-describedby="quickHint"><button class="btn pri" id="quickAdd" style="flex:none">加入</button></div>
           <div class="row" style="justify-content:space-between;margin-top:8px"><div class="muted" id="quickHint" style="flex:1" aria-live="polite"></div><button class="btn" id="quickUndo" hidden>復原</button></div>
         </div>
-        <div class="card"><h2>階段</h2><div class="stages" id="stages"></div></div>
         <div class="card"><h2 id="unitTitle"></h2><div class="units" id="units"></div></div>
       </div>
       <aside class="card" id="cartCard">
@@ -160,13 +160,13 @@
     <div class="subs" id="stockSubs"></div>
     <div class="rec">
       <div>
+        <div class="card"><h2>階段</h2><div class="stages" id="stockStages"></div></div>
         <div class="card">
-          <h2><label for="sQuick">快速輸入</label></h2>
-          <input type="text" id="sQuick" style="margin:0" placeholder="例如 G21-100.3" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-describedby="sQuickHint">
+          <h2><label for="sQuick" id="sQuickTitle"></label></h2>
+          <input type="text" id="sQuick" style="margin:0" placeholder="例如 21-100.3" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" aria-describedby="sQuickHint">
           <div class="muted" id="sQuickHint" style="margin:8px 0" aria-live="polite"></div>
           <div class="row"><button class="btn pri" id="sQuickSet">改成這個數量</button><button class="btn" id="sQuickAdd">再加這些</button><button class="btn" id="sQuickUndo" hidden>復原</button></div>
         </div>
-        <div class="card"><h2>階段</h2><div class="stages" id="stockStages"></div></div>
         <div class="card"><h2 id="stockTitle"></h2><div class="units" id="stockUnits"></div></div>
       </div>
       <aside class="card" id="stockCart">
@@ -438,7 +438,7 @@
     const list = [];
     for (const part of t.split(/[,、;\s]+/).filter(Boolean)) {
       const m = part.match(QUICK);
-      if (!m) return { error:`看不懂「${part}」，請打成 G21-100.3 這樣` };
+      if (!m) return { error:`看不懂「${part}」，請打成 21-100.3 這樣` };
       const g = m[2] || curStage;
       let i = m[1] ? SUBJECTS.findIndex(s => s.name === m[1]) : cur;
       if (!m[1] && !SUBJECTS[i].stages.includes(g)) {   // 只有一科有的階段（例如 ZI、XP）直接換到那一科
@@ -458,10 +458,11 @@
   let undoItems = null;
   function renderQuick() {
     const v = $('quick').value.trim(), p = v ? parseQuick(v) : null, el = $('quickHint');
+    $('quickTitle').textContent = `${SUBJECTS[sub].name} ${stageOf[sub]}：快速輸入`;
     $('quickAdd').disabled = busy || !p || !!p.error;
     $('quickUndo').hidden = !undoItems || !!v;
     el.style.color = p && p.error ? 'var(--red)' : '';
-    if (!p) el.textContent = undoItems ? '已加入，可以繼續輸入下一筆' : '階段＋號碼範圍＋點＋數量。一次打很多筆時用逗號隔開。';
+    if (!p) el.textContent = undoItems ? '已加入，可以繼續輸入下一筆' : '號碼範圍＋點＋次數。一次打很多筆時用逗號隔開。';
     else if (p.error) el.textContent = p.error;
     else el.textContent = quickText(p.list)
       + (p.list.some(x => x.units.some(u => draft.items[key(SUBJECTS[x.i].name, x.g, u)])) ? '（已填過的會往上加）' : '');
@@ -524,11 +525,12 @@
   const parseStock = () => parseQuick($('sQuick').value, stockSub, stockStage[stockSub], 0);
   function renderStockQuick() {
     const v = $('sQuick').value.trim(), p = v ? parseStock() : null, el = $('sQuickHint'), ok = !busy && p && !p.error;
+    $('sQuickTitle').textContent = `${SUBJECTS[stockSub].name} ${stockStage[stockSub]}：快速輸入`;
     $('sQuickSet').disabled = !ok;
     $('sQuickAdd').disabled = !ok || !p.list.some(x => x.q);
     $('sQuickUndo').hidden = !stockUndo || !!v;
     el.style.color = p && p.error ? 'var(--red)' : '';
-    el.textContent = !p ? (stockUndo ? '已填入，記得按「儲存庫存」' : '階段＋號碼範圍＋點＋數量。一次打很多筆時用逗號隔開。') : p.error || quickText(p.list);
+    el.textContent = !p ? (stockUndo ? '已填入，記得按「儲存庫存」' : '號碼範圍＋點＋次數。一次打很多筆時用逗號隔開。') : p.error || quickText(p.list);
   }
   function applyStockQuick(add) {
     const p = $('sQuick').value.trim() ? parseStock() : { error:1 };
@@ -619,7 +621,9 @@
   const on = (id, ev, sel, fn) => $(id).addEventListener(ev, e => { const t = e.target.closest(sel); if (t) fn(t, e); });
   on('nav', 'click', 'button', b => show(b.dataset.tab));
   on('recSubs', 'click', 'button', b => { sub = +b.dataset.i; renderRec(); });
-  on('stages', 'click', 'button', b => { stageOf[sub] = b.dataset.g; renderStages(); renderUnits(); renderQuick(); });
+  on('stages', 'click', 'button', b => { stageOf[sub] = b.dataset.g; renderStages(); renderUnits(); renderQuick(); focusQuick('quick'); });
+  // 電腦上選完階段可以直接打字；手機不自動跳出鍵盤，以免擋住畫面
+  const focusQuick = id => { if (matchMedia('(pointer:fine)').matches) $(id).focus(); };
   $('quick').oninput = renderQuick;
   $('quick').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); applyQuick(); } };
   $('quickAdd').onclick = applyQuick;
@@ -643,7 +647,7 @@
     sub = +i; stageOf[sub] = g; renderRec(); $('u' + u).focus();
   });
   on('stockSubs', 'click', 'button', b => { stockSub = +b.dataset.i; renderStock(); });
-  on('stockStages', 'click', 'button', b => { stockStage[stockSub] = b.dataset.g; renderStock(); });
+  on('stockStages', 'click', 'button', b => { stockStage[stockSub] = b.dataset.g; renderStock(); focusQuick('sQuick'); });
   $('sQuick').oninput = renderStockQuick;
   $('sQuick').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); applyStockQuick(false); } };
   $('sQuickSet').onclick = () => applyStockQuick(false);

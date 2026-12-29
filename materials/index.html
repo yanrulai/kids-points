@@ -587,11 +587,22 @@
   }
 
   /* ---------- 畫面：紀錄、設定 ---------- */
+  /** 用現在的庫存重算這筆領用（先把它原本用掉的放回去）；結果和原本一樣就回傳 null */
+  function rededuct(b) {
+    const pool = {};
+    b.items.forEach(x => { const k = key(x.s, x.g, x.u); pool[k] = (k in pool ? pool[k] : inStock(x.s, x.g, x.u)) + (x.k || 0); });
+    const items = b.items.map(({ k:old, ...x }) => {
+      const p = key(x.s, x.g, x.u), k = Math.min(x.q, Math.max(0, pool[p]));
+      pool[p] -= k;
+      return k ? { ...x, k } : x;
+    });
+    return sum(items) - getSum(items) === sum(b.items) - getSum(b.items) && items.every((x, i) => (x.k || 0) === (b.items[i].k || 0)) ? null : items;
+  }
   function renderLog() {
     // 同一天的，後登記的排前面
     const list = [...batches.map((b, i) => [b, i]), ...stock.map((b, i) => [b, i, true])].sort((x, y) => x[0].date === y[0].date ? y[1] - x[1] : x[0].date < y[0].date ? 1 : -1);
     $('logList').innerHTML = list.slice(0, logN).map(([b, , adj]) => `<div class="batch"><div class="top"><div><strong>${b.date}</strong>　${adj ? '庫存調整' : `領用 ${getSum(b.items)} 本`}${b.note ? `<div class="muted">${esc(b.note)}</div>` : ''}</div>
-      ${adj ? '' : `<button class="btn" data-edit="${esc(b.id)}">修改</button>`}<button class="btn red" data-del="${esc(b.id)}">刪除</button></div>${groups(b.items, false, adj ? deltaText : useText)}</div>`).join('')
+      ${adj ? '' : `<button class="btn" data-edit="${esc(b.id)}">修改</button>`}<button class="btn red" data-del="${esc(b.id)}">刪除</button></div>${groups(b.items, false, adj ? deltaText : useText)}${!adj && rededuct(b) ? `<button class="btn" data-re="${esc(b.id)}">重新扣庫存</button>` : ''}</div>`).join('')
       || '<div class="card empty">還沒有領用紀錄。到「領用」頁登記第一筆。</div>';
     $('more').hidden = list.length <= logN;
   }
@@ -760,6 +771,15 @@
 
   on('logList', 'click', 'button', async b => {
     if (busy) return;
+    if (b.dataset.re) {
+      const x = batches.find(x => x.id === b.dataset.re), items = x && rededuct(x); if (!items) return;
+      const diff = items.map((n, i) => [n, x.items[i]]).filter(([n, o]) => (n.k || 0) !== (o.k || 0));
+      const lines = diff.slice(0, 12).map(([n, o]) => `${n.s} ${n.g} ${unitName(n.u)}：領 ${o.q - (o.k || 0)} → ${n.q - (n.k || 0)} 本`);
+      if (diff.length > 12) lines.push(`…還有 ${diff.length - 12} 項`);
+      if (confirm(`用現在的庫存重新計算 ${x.date} 的領用？\n\n${lines.join('\n')}\n\n實際領用共 ${getSum(x.items)} → ${getSum(items)} 本，庫存會跟著扣。\n（庫存如果是領用之後才剩下的，請按取消）`))
+        await commit('save', { batches:[{ id:x.id, date:x.date, note:x.note || '', items }] }, `已重新扣庫存，實際領用 ${getSum(items)} 本`);
+      return;
+    }
     const id = b.dataset.edit || b.dataset.del, use = batches.find(x => x.id === id), x = use || stock.find(x => x.id === id); if (!x) return;
     if (b.dataset.del) {
       if (confirm(use ? `刪除 ${x.date} 的領用紀錄（領用 ${getSum(x.items)} 本）？用掉的庫存會加回去。` : `刪除 ${x.date} 的庫存調整？庫存會變回調整前的數量。`)) {

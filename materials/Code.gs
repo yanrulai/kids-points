@@ -17,7 +17,8 @@ const STOCK_COLS = ['異動編號', '日期', '科目', '階段', '單位', '增
 const LETTERS = 'BCDEFGHIJKLMNO'.split('');
 const SUBJECTS = {
   '數學': ['6A', '5A', '4A', '3A', '2A', 'A'].concat(LETTERS, ['XP', 'XV', 'XM']),
-  '國語': ['7A', '6A', '5A', '4A', '3A', '2A', 'A'].concat(LETTERS.slice(0, 11)),   // 到 L
+  '國語': ['7A', '6A', '5A', '4A', '3A', '2A', 'AI', 'AII', 'BI', 'BII', 'CI', 'CII'].concat(LETTERS.slice(2, 11),   // D 到 L
+    ['A', 'B', 'C']),   // 改名前的舊階段，只為了讀得到以前的紀錄
   '英文': ['7A', '6A', '5A', '4A', '3A', '2A', 'A'].concat(LETTERS),
   '運筆': ['ZI', 'ZII', 'ZIII'],
 };

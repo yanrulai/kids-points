@@ -223,14 +223,16 @@
   'use strict';
   /* ---------- 科目、階段、單位（要改階段時，Code.gs 也要一起改） ---------- */
   const L = 'BCDEFGHIJKLMNO'.split('');
+  // old：以前用過、已經改名的階段，還有資料時才會顯示在最後面
   // units：每個階段有幾個單位（每單位 10 個號碼，20 = 1～200，10 = 1～100）
   const SUBJECTS = [
     { name:'數學', units:20, stages:['6A','5A','4A','3A','2A','A', ...L, 'XP','XV','XM'] },
-    { name:'國語', units:20, stages:['7A','6A','5A','4A','3A','2A','A', ...L.slice(0, 11)] },
+    { name:'國語', units:20, stages:['7A','6A','5A','4A','3A','2A','AI','AII','BI','BII','CI','CII', ...L.slice(2, 11)], old:['A','B','C'] },
     { name:'英文', units:20, stages:['7A','6A','5A','4A','3A','2A','A', ...L] },
     { name:'運筆', units:10, stages:['ZI','ZII','ZIII'] },
   ];
   SUBJECTS.forEach(s => { s.units = Array.from({ length:s.units }, (_, i) => i * 10 + 1); });   // [1, 11, 21, …]
+  SUBJECTS.forEach(s => { s.now = s.stages; s.old = s.old || []; });
   const unitName = u => `${u}～${u + 9}`;
   const MAX = 9999;
 
@@ -260,7 +262,7 @@
   const K = { local:'materials.local', cache:'materials.cache', cfg:'materials.cfg', draft:'materials.draft' };
   const validItem = (x, stock) => {
     const s = x && SUBJECTS.find(s => s.name === x.s);
-    return !!s && s.stages.includes(x.g) && s.units.includes(x.u) && Number.isInteger(x.q) && (stock ? x.q !== 0 : x.q > 0 && (x.k === undefined || (Number.isInteger(x.k) && x.k >= 0 && x.k <= x.q)));
+    return !!s && [...s.now, ...s.old].includes(x.g) && s.units.includes(x.u) && Number.isInteger(x.q) && (stock ? x.q !== 0 : x.q > 0 && (x.k === undefined || (Number.isInteger(x.k) && x.k >= 0 && x.k <= x.q)));
   };
   const validBatch = (b, stock) => !!b && typeof b.id === 'string' && !!b.id && /^\d{4}-\d\d-\d\d$/.test(b.date) && Array.isArray(b.items) && b.items.length > 0 && b.items.every(x => validItem(x, stock));
   let cfg = read(K.cfg, {});
@@ -280,6 +282,11 @@
     const add = (x, q) => { const k = key(x.s, x.g, x.u); onHand[k] = (onHand[k] || 0) + q; };
     stock.forEach(b => b.items.forEach(x => add(x, x.q)));
     batches.forEach(b => b.items.forEach(x => { if (x.k) add(x, -x.k); }));
+    const used = new Set([...batches, ...stock].flatMap(b => b.items.map(x => x.s + '|' + x.g)).concat(Object.keys(draft.items).map(k => k.split('|').slice(0, 2).join('|'))));
+    SUBJECTS.forEach((s, i) => {
+      s.stages = [...s.now, ...s.old.filter(g => used.has(s.name + '|' + g))];
+      [stageOf, stockStage].forEach(a => { if (!s.stages.includes(a[i])) a[i] = s.stages[0]; });
+    });
   }
   function setData(d) { useData(d); write(cloud() ? K.cache : K.local, { batches, stock }); }
   const inStock = (s, g, u) => onHand[key(s, g, u)] || 0;
@@ -295,7 +302,7 @@
     } catch (e) {
       throw new Error('連不上試算表，請檢查網路或網址');
     } finally { clearTimeout(t); }
-    if (!r.ok) throw new Error(r.error === '未知的動作' ? '庫存功能需要新版後端，請更新 Apps Script 的 Code.gs 並部署新版本（步驟見 materials/README.md）' : r.error || '伺服器回應錯誤');
+    if (!r.ok) throw new Error(/^教材內容不對/.test(r.error) ? '試算表的程式還不認得這個階段，請更新 Apps Script 的 Code.gs 並部署新版本（步驟見 materials/README.md）' : r.error === '未知的動作' ? '庫存功能需要新版後端，請更新 Apps Script 的 Code.gs 並部署新版本（步驟見 materials/README.md）' : r.error || '伺服器回應錯誤');
     return r;
   }
   function gotCloud(r) { bad = r.bad || []; state = 'ok'; setData(r); }
